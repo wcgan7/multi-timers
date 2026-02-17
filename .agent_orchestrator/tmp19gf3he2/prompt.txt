@@ -1,0 +1,94 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+All checks pass. Here is my complete review:
+
+---
+
+## Review: Screen Wake Lock Integration
+
+### Files Changed
+| File | Status |
+|---|---|
+| `src/hooks/useWakeLock.ts` | **New** (130 lines) |
+| `src/hooks/useWakeLock.test.tsx` | **New** (455 lines) |
+| `src/App.tsx` | **Modified** — added import and `GlobalEffects` component |
+
+### Verification Results
+| Check | Result |
+|---|---|
+| `tsc --noEmit` | Pass — zero errors |
+| `eslint` | Pass — zero warnings |
+| Tests (14 tests) | All pass |
+| Full suite (109 tests) | All pass — no regressions |
+
+---
+
+### Acceptance Criteria Evaluation
+
+**1. Acquire wake lock when any timer transitions to 'running'**
+- **PASS.** `useWakeLock.ts:38` — `hasRunningTimer` (derived via `.some(t => t.status === 'running')`) triggers `acquireWakeLock` in the effect. Test: "acquires wake lock when a timer is running" (line 84) confirms `navigator.wakeLock.request('screen')` is called.
+
+**2. Release wake lock when ALL timers are idle or finished**
+- **PASS.** `useWakeLock.ts:40-41` — when `hasRunningTimer` is false, `releaseWakeLock` is called. The boolean captures all non-running states (idle, paused, finished). Tests: "releases wake lock when all timers stop running" (line 106), "does not acquire wake lock when all timers are paused" (line 326), "releases wake lock when a running timer is paused" (line 337).
+
+**3. Re-acquire on visibilitychange → visible**
+- **PASS.** `useWakeLock.ts:55-74` — a second `useEffect` registers a `visibilitychange` listener that checks `document.visibilityState === 'visible'` and `hasRunningTimerRef.current`. Test: "re-acquires wake lock on visibilitychange → visible" (line 167) confirms re-acquisition. Negative cases also covered: "does not re-acquire on visibilitychange when no timers are running" (line 211), "does not re-acquire on visibilitychange → hidden" (line 231).
+
+**4. Graceful degradation with try/catch**
+- **PASS.** All wake lock operations are wrapped in try/catch: `acquireWakeLock` (line 95-110), `releaseWakeLock` (line 124-128), cancellation release (line 99-103). `isWakeLockSupported()` guard at line 34 and 56 prevents any API calls on unsupported browsers. Tests: "handles request failure gracefully" (line 275), "handles release failure gracefully" (line 298), "does nothing when Wake Lock API is not available" (line 436).
+
+**5. Implemented as a useWakeLock hook in src/hooks/**
+- **PASS.** Hook is at `src/hooks/useWakeLock.ts`.
+
+**6. Hook monitors timer context state**
+- **PASS.** `useWakeLock.ts:18` — `const { timers } = useTimerContext()`.
+
+**7. Integrated into the app**
+- **PASS.** `App.tsx:5-8` — `GlobalEffects` component calls `useWakeLock()` inside `TimerProvider`.
+
+**8. JSDoc on exported symbols**
+- **PASS.** `useWakeLock` function has a comprehensive JSDoc block (lines 4-16).
+
+**9. Strict tsconfig (no `any`)**
+- **PASS.** `tsconfig.app.json` has `"strict": true`. No use of `any` anywhere in the implementation.
+
+**10. Release on unmount**
+- **PASS.** Effect cleanup at `useWakeLock.ts:44-47` releases the lock. Test: "releases wake lock on unmount" (line 143).
+
+**11. Race condition handling (cancelled flag)**
+- **PASS.** `useWakeLock.ts:36-47` — `cancelled` flag prevents a dangling acquire from storing a sentinel after the effect is cleaned up. Test: "cancels in-flight acquire when timer stops before request resolves" (line 372).
+
+---
+
+### Findings
+
+**Finding 1: Listener cleanup on unmount cleans up visibilitychange listener** — Severity: **low**
+The `visibilitychange` listener `useEffect` (line 55-74) has `[]` as its dependency array, so it's registered once and cleaned up on unmount. This is correct behavior — the `hasRunningTimerRef` ensures the handler always reads the latest state without needing re-registration. The test "cleans up visibilitychange listener on unmount" (line 263) confirms this. No issue here.
+
+**Finding 2: `sentinelRef` is a `useRef` — not cleaned up in the visibilitychange effect** — Severity: **low**
+The visibilitychange effect's cleanup (line 70-72) sets `cancelled = true` and removes the event listener, but does not release the sentinel. This is correct: the sentinel release is handled by the first effect's cleanup (line 44-47), which fires when `hasRunningTimer` changes or on unmount. No double-release risk.
+
+**Finding 3: `App.tsx` adds a `GlobalEffects` component** — Severity: **low**
+The pattern of a `GlobalEffects` component that returns `null` and only runs side-effect hooks is clean and idiomatic. It correctly lives inside `TimerProvider` so it has access to the timer context. The `App` component also has JSDoc on `GlobalEffects`. This is well-structured for future global side-effects.
+
+**Finding 4: No `React.MutableRefObject` — uses `React.RefObject` for `sentinelRef`** — Severity: **low**
+In React 19, `useRef` returns `RefObject<T>` which is mutable (the `.current` property is writable). The helper functions use `React.RefObject<WakeLockSentinel | null>` as the parameter type, which is correct for React 19. The code compiles cleanly, confirming compatibility.
+
+---
+
+### Summary
+
+**Verdict: PASS — All acceptance criteria met.**
+
+The implementation is clean, well-tested (14 tests, all passing), handles all edge cases (unsupported browsers, race conditions, page visibility changes, request/release failures), and integrates correctly into the app. No `any` types, strict mode passes, ESLint clean, and the full test suite (109 tests) passes with no regressions. No critical, high, or medium findings.
+---

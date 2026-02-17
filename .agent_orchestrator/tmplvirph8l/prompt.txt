@@ -1,0 +1,97 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have all the information needed for a thorough review. Let me compile the findings.
+
+---
+
+## Review Findings: Settings Modal (Popover)
+
+### Acceptance Criteria Evaluation
+
+#### AC1: Label — text input for tea name
+**PASS.** Text input at line 266–275 of `SettingsModal.tsx`. Uses controlled state, includes `htmlFor`/`id` association, validation for empty string with error message. `autoFocus` set.
+
+#### AC2: Duration — minutes and seconds as two separate number inputs
+**PASS.** Two separate `<input type="number">` fields (lines 298–309 and 316–327). Minutes clamped 0–99, seconds clamped 0–59. Validation rejects total of 0 seconds.
+
+#### AC3: Color — preset color swatches (6 default tea colors + extras)
+**PASS.** `PRESET_COLORS` derived from `DEFAULT_PRESETS` (6 presets confirmed: Black Tea, Green Tea, Oolong Tea, Jasmine Tea, Earl Grey, Matcha). `EXTRA_COLORS` adds 3 more (Red, Steel Blue, Purple). Deduplication by hex is implemented. Swatches rendered as buttons with `role="radio"` in a `role="radiogroup"`.
+
+#### AC4: 'Apply' button saves changes via UPDATE_SETTINGS dispatch
+**PASS.** `handleApply()` (line 187) dispatches `{ type: 'UPDATE_SETTINGS', id: timer.id, settings: { label, durationSeconds, color } }`. This matches the `TimerAction` union type in `src/types/timer.ts:33` exactly (`Partial<TimerConfig>`). The context reducer persists to localStorage.
+
+#### AC5: 'Cancel' button dismisses without saving
+**PASS.** Cancel button at line 362–368 calls `onClose()` directly without dispatching.
+
+#### AC6: Click-outside dismisses
+**PASS.** Overlay div at lines 244–249 covers `inset: 0` (CSS line 3) with `z-index: 100`, calls `onClose` on click. Popover has `z-index: 101` so it sits above.
+
+#### AC7: Escape key dismisses
+**PASS.** `keydown` listener for `Escape` at lines 175–183 calls `onClose()`.
+
+#### AC8: Anchored popover (not full-screen modal), positioned relative to trigger
+**PASS.** Uses `position: fixed` positioning computed from `anchorRect` prop. Places below anchor by default, flips above if overflowing bottom, clamps horizontally and vertically within viewport with 8px margin. Re-computes on resize/scroll.
+
+#### AC9: Stays within viewport bounds
+**PASS.** `computePosition()` (lines 99–122) clamps both axes to `[margin, window.innerHeight/Width - popW/H - margin]`.
+
+---
+
+### Code Quality Findings
+
+**1. JSDoc on exported symbols — PASS (low)**
+- Severity: **low**
+- `SettingsModal`, `SettingsModalProps`, `AnchorRect`, and `ColorEntry` all have JSDoc comments. Barrel export in `index.ts` re-exports types. Meets the standard.
+
+**2. TypeScript strict compliance — PASS**
+- `tsc --noEmit` passes with zero errors. `tsconfig.app.json` has `"strict": true` plus `noUnusedLocals`, `noUnusedParameters`. No `any` types used anywhere in the component.
+
+**3. ESLint — PASS**
+- `npx eslint src/components/SettingsModal/` passes with zero warnings or errors.
+
+**4. Focus trap does not auto-focus the first element on mount — low**
+- Severity: **low**
+- The focus trap at lines 141–171 correctly wraps Tab/Shift+Tab within the popover. The label input has `autoFocus` (line 275), so initial focus is handled. However, if `autoFocus` doesn't fire (e.g., React StrictMode double-mount in dev), the popover may not capture focus. This is a minor edge case unlikely to affect production.
+
+**5. Potential stale `anchorRect` in `computePosition` callback — low**
+- Severity: **low**
+- `computePosition` depends only on `[anchorRect]` in its `useCallback`. Since `anchorRect` is a prop and will be a new object reference on each render, this is effectively always fresh. If the parent memoizes the object, the position would still be correct on resize/scroll since those events re-trigger the callback. No actual bug.
+
+**6. `aria-modal="true"` on a non-`<dialog>` element — low**
+- Severity: **low**
+- The popover uses `role="dialog"` with `aria-modal="true"` on a `<div>`, which is semantically correct per WAI-ARIA. Combined with the focus trap and overlay, this provides adequate accessibility. The native `<dialog>` element would give `::backdrop` and browser-level inert behavior for free, but the current approach is functional and widely used.
+
+**7. Body scroll lock restores incorrect value on unmount if changed externally — low**
+- Severity: **low**
+- Lines 84–90 save `document.body.style.overflow` and restore it on cleanup. If another component changes `overflow` while the popover is open, the restored value would be stale. In practice, only one popover is expected to be open at a time, making this a non-issue.
+
+**8. CSS hardcodes dark theme values — medium**
+- Severity: **medium**
+- The CSS uses hardcoded dark colors (`--popover-bg: #1e1e2e`, `--popover-text: #e0e0e0`, etc.) rather than referencing any global theme variables. If the app later adds light mode support, this component would need updating. Given the app is currently dark-themed, this is acceptable now but worth noting for future theming work.
+
+---
+
+### Summary
+
+| Category | Status |
+|---|---|
+| tsc --noEmit | PASS |
+| ESLint | PASS |
+| All acceptance criteria met | YES (9/9) |
+| Critical findings | 0 |
+| High findings | 0 |
+| Medium findings | 1 (hardcoded dark theme) |
+| Low findings | 4 (focus edge case, stale rect theoretical, aria-modal on div, scroll lock restore) |
+
+**Verdict: PASS.** The implementation satisfies all acceptance criteria. The component is well-structured with proper TypeScript types, comprehensive accessibility support (ARIA roles, focus trap, keyboard navigation), viewport-aware positioning, input validation, and clean separation of concerns. No critical or high-severity issues found. The single medium finding (hardcoded dark theme) is consistent with the rest of the app's current design and does not block acceptance.
+---

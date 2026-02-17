@@ -1,0 +1,120 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have a complete picture. Here is my review.
+
+---
+
+## Review: Web Worker Timer Engine & useTimer Hook
+
+### Verification Summary
+
+| Check | Result |
+|-------|--------|
+| `tsc --noEmit` | **PASS** — no type errors |
+| `eslint` on both files | **PASS** — no lint warnings or errors |
+| `vitest run` (all 59 tests) | **PASS** — all green |
+
+---
+
+### Acceptance Criteria Evaluation
+
+#### AC1: `src/workers/timer.worker.ts` — single shared Web Worker with 250ms setInterval posting `{ type: 'tick', now: Date.now() }`
+
+**PASS.** `timer.worker.ts:17-25` implements a 250ms `setInterval` that posts `{ type: 'tick', now: Date.now() }`. The constant `TICK_INTERVAL_MS = 250` is used. The worker accepts `{ command: 'start' }` and `{ command: 'stop' }` via `self.onmessage` (lines 35-44). Idempotent start/stop guards are present (lines 22, 29).
+
+#### AC2: useTimer initializes a singleton Web Worker shared across all timer instances
+
+**PASS.** `useTimer.ts:20-23` declares module-level singletons (`worker`, `workerRefCount`, `workerInitialised`). `initWorker()` (lines 83-107) uses `workerInitialised` guard. Each `useTimer` call increments `workerRefCount` on mount and decrements on unmount via `releaseWorker()` (lines 110-123). The worker is shared via the module-scoped `tickListeners` Map.
+
+#### AC3: On START — computes endTimestamp, dispatches START, persists to localStorage
+
+**PASS.** `useTimer.ts:256-261` dispatches `{ type: 'START', id }`. The reducer in `TimerContext.tsx:33-38` computes `endTimestamp = Date.now() + remainingSeconds * 1000`. Persistence is handled by the `useEffect` in `TimerContext.tsx:190-192` which calls `saveState(timers)` on every state change.
+
+#### AC4: On PAUSE — computes remaining, dispatches PAUSE, updates localStorage
+
+**PASS.** `useTimer.ts:264-269` dispatches `{ type: 'PAUSE', id }`. The reducer in `TimerContext.tsx:41-50` computes `remaining = Math.ceil((endTimestamp - Date.now()) / 1000)` and clears `endTimestamp`. localStorage is updated by the same persistence effect.
+
+#### AC5: On each Worker tick — computes remaining for all running timers, dispatches TICK/FINISH
+
+**PASS.** `useTimer.ts:183-199` registers a per-timer tick listener. On each tick, it checks `remaining = Math.max(0, endTimestamp - Date.now())`. If `<= 0`, dispatches `FINISH` and calls `trackStop()`. Otherwise dispatches `TICK`. The reducer recomputes `remainingSeconds` from `endTimestamp` on TICK (TimerContext.tsx:60-71).
+
+#### AC6: visibilitychange, pageshow, and focus event listeners — recalculates on resume
+
+**PASS.** `useTimer.ts:206-235` adds all three event listeners. `visibilitychange` only fires on `document.visibilityState === 'visible'`. `pageshow` and `focus` fire unconditionally. The recalc logic mirrors the tick handler — dispatches FINISH or TICK as appropriate. Cleanup removes all three listeners.
+
+#### AC7: Falls back to main-thread setInterval at 250ms if Web Worker fails
+
+**PASS.** Two fallback paths exist:
+- `initWorker()` catches construction failure (line 103-106) and sets `worker = null`.
+- `worker.onerror` (lines 95-101) terminates the worker and starts a fallback `setInterval`.
+- `requestStart()` (lines 37-43) and `requestStop()` (lines 46-53) both check for the fallback path when `worker` is null.
+
+#### AC8: Returns `{ start, pause, reset, toggleStartPause }` functions per timer
+
+**PASS.** `useTimer.ts:294` returns `{ start, pause, reset, toggleStartPause }`. The `UseTimerReturn` interface (lines 130-139) is exported with JSDoc. Each function is wrapped in `useCallback` with appropriate deps.
+
+---
+
+### Findings
+
+#### Finding 1: No unit tests for useTimer hook or timer.worker.ts
+**Severity: HIGH**
+
+Neither `src/hooks/useTimer.ts` nor `src/workers/timer.worker.ts` have corresponding test files. The existing test suite (59 tests) only covers `TimerContext`, `useLongPress`, `useTimerAnimation`, and `TimerRing`. Given the complexity of the singleton worker lifecycle, fallback logic, visibility recovery, and ref-count management, this is a significant gap.
+
+**Evidence:** `Glob` for `*useTimer.test*` and `*timer.worker.test*` returned no files.
+
+#### Finding 2: `activeTimerCount` can desynchronize on edge cases
+**Severity: MEDIUM**
+
+The `activeTimerCount` tracking (module-level mutable state) can become desynchronized from actual running timers in several scenarios:
+
+1. **Double-start on mount:** `useTimer.ts:244-250` — the mount effect runs with empty deps `[]`, reading `timer?.status` from the initial render value. If the timer starts running between render and effect, or if React StrictMode double-invokes effects, `trackStart()` could be called without a corresponding `trackStop()`.
+
+2. **FINISH in tick listener calls trackStop but timer status is still 'running' in the ref until the next render:** Between dispatching FINISH and the next re-render, if a visibility event fires, the recalc logic at line 209-216 could call `trackStop()` again (since `endTimestamp - Date.now()` is still <= 0 and status hasn't updated to 'finished' in the ref yet).
+
+3. **releaseWorker resets activeTimerCount to 0** (line 121), which is correct for teardown, but if components unmount/remount in rapid succession (e.g., React StrictMode), the count could be stale.
+
+**Evidence:** `useTimer.ts:59-75` — `trackStart`/`trackStop` modify global `activeTimerCount`. Lines 188-191 and 211-215 both call `trackStop()` on FINISH without coordinating. The `Math.max(0, ...)` guard at line 71 prevents negative counts but not double-decrement.
+
+#### Finding 3: `recalc` and `onTick` contain duplicated logic
+**Severity: LOW**
+
+`useTimer.ts:183-193` (`onTick`) and `useTimer.ts:207-217` (`recalc`) are nearly identical code blocks — both compute `remaining = Math.max(0, endTimestamp - Date.now())`, then dispatch FINISH or TICK. This duplication increases maintenance burden.
+
+**Evidence:** Compare lines 183-193 to lines 207-217 — the logic is character-for-character identical.
+
+#### Finding 4: Worker `now` field in tick message is never consumed
+**Severity: LOW**
+
+`timer.worker.ts:24` posts `{ type: 'tick', now: Date.now() }` but `useTimer.ts:92-93` ignores the `now` field entirely in the `worker.onmessage` handler — it just calls `broadcastTick()`. All time computations use `Date.now()` on the main thread. The `now` field is dead data that inflates message size and the `WorkerTick` interface.
+
+**Evidence:** `useTimer.ts:92` — `worker.onmessage = (_e: MessageEvent<WorkerTick>) => { broadcastTick(); }` — the event parameter is explicitly unused (prefixed `_`).
+
+#### Finding 5: StrictMode double-mount causes worker reference count leak
+**Severity: MEDIUM**
+
+In React StrictMode (development mode), effects are double-invoked: mount → unmount → mount. The `initWorker()` / `releaseWorker()` pair at `useTimer.ts:171-176` handles this correctly for a single instance. However, the `mountedTrackingRef` at lines 242-250 does not reset on the intermediate unmount. After StrictMode double-mount:
+- First mount: `mountedTrackingRef.current = true`, `trackStart()` called
+- StrictMode unmount: ref is NOT reset (no cleanup for `mountedTrackingRef`)
+- Second mount: condition `!mountedTrackingRef.current` is false → `trackStart()` NOT called
+
+This means a running timer restored from localStorage won't have the tick source started in StrictMode dev builds.
+
+**Evidence:** `useTimer.ts:242-250` — no cleanup function for `mountedTrackingRef`. The `useRef(false)` persists across StrictMode remount since refs are NOT reset.
+
+#### Finding 6: No JSDoc on `useTimer.ts` module-level functions
+**Severity: LOW**
+
+The language standards require "JSDoc on exported symbols." While `useTimer` and `UseTimerReturn` have JSDoc, several module-level functions (`broadcastTick`, `requestStart`, `requestStop`, `trackStart`, `trackStop`, `initWorker`, `releaseWorker`) have JSDoc, which is good. However, `WorkerTick` interface (line 9) is not exported but is module-scoped, and the `WorkerCommand` interface in the worker file (line 
+---

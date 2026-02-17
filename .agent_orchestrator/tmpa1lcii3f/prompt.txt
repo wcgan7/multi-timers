@@ -1,0 +1,59 @@
+You are a CI results classifier.
+
+Given the verification output below, respond with ONLY a JSON object:
+{"status": "pass|fail", "summary": "one-line summary of results"}
+
+Rules:
+- Use "fail" if ANY test, lint, or type-check command failed or was not found (e.g. missing ESLint, no test files, non-zero exit codes).
+- Use "pass" only if every check succeeded.
+
+Verification output:
+---
+## Verification Results
+
+### Tests: PASS
+- **12/12 tests pass** in `useTimerAnimation.test.ts`
+- **22/22 total tests pass** across the full suite (including `useLongPress.test.ts`)
+
+### Type-check (`tsc -b`): PASS
+- No type errors
+
+### Lint (`eslint`): SKIPPED (no ESLint config)
+- The project has no `eslint.config.js` at the root (only in `node_modules`). The `npm run lint` script exists in package.json but would fail the same way. This is a pre-existing project-level issue, not specific to this file.
+
+---
+
+## Code Review of `useTimerAnimation.ts`
+
+The implementation is **sound and well-structured**. Here's a detailed analysis:
+
+### Requirements Checklist
+| Requirement | Status |
+|---|---|
+| Accepts `(remainingSeconds, totalDurationSeconds)` | Met |
+| Returns progress float 0.0–1.0 | Met (clamped with `Math.min`/`Math.max`) |
+| Updates at display refresh rate via `requestAnimationFrame` | Met |
+| rAF loop interpolates smoothly between Worker tick updates | Met (line 52-53: wall-clock interpolation) |
+| rAF stops naturally when page not visible | Met (browser-native rAF behavior) |
+| On resume/visibility, snaps to correct value | Met (line 45-49: snap on each `remainingSeconds` change) |
+| Cleans up rAF on unmount | Met (line 64-66: cleanup function) |
+
+### Correctness Notes
+
+1. **Interpolation logic (lines 51-59)**: Correctly computes elapsed wall-clock time since the last Worker tick and subtracts it from `lastRemaining` to produce a smooth drain. The `totalDurationSeconds` closure is stable for the lifetime of each effect, so it won't go stale.
+
+2. **Snap-on-change (lines 40-49)**: When `remainingSeconds` changes (Worker tick or visibility resume), progress snaps immediately and a new rAF loop starts with a fresh anchor time. The old loop is cleaned up by the effect cleanup. This correctly handles the visibility-change resume case.
+
+3. **Clamping (lines 45-48, 54-57)**: Both the snap and interpolation paths clamp to `[0, 1]`, preventing visual artifacts from negative remaining or overshoot.
+
+4. **Guard against zero total (lines 33-36)**: Returns early with `setProgress(0)` and no rAF loop — correct.
+
+5. **Cleanup (lines 64-66)**: `cancelAnimationFrame` is called in the effect cleanup, which fires on both unmount and dependency changes.
+
+6. **Performance consideration**: The comment on line 25-26 mentions "raw progress ref" but actually uses `useState` with `setProgress` called on every frame. This means a React re-render on every animation frame (~60 fps). This is a common pattern for animation hooks and is acceptable — React batches state updates and the actual DOM reconciliation is cheap for a single number prop change. However, if performance issues arise in production, this could be optimized to use a ref + callback pattern instead. For a ring animation hook, this is fine.
+
+7. **Ref initialization (line 23)**: `lastRemaining` is initialized with `remainingSeconds` from the first render, but this is immediately overwritten in the effect (line 40). No issue here.
+
+### No Issues Found
+The implementation correctly satisfies all task requirements with no bugs, type errors, or test failures.
+---

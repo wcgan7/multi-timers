@@ -1,0 +1,112 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+I now have complete visibility into the implementation. Here is my review:
+
+---
+
+## Review: Timer State Management with Context + Reducer
+
+### Verification Summary
+
+| Check | Result |
+|---|---|
+| `tsc --noEmit` | PASS — no type errors |
+| ESLint | PASS — no warnings or errors |
+| Tests (24) | PASS — all 24 tests pass |
+
+---
+
+### Acceptance Criteria Evaluation
+
+#### AC1: `timerReducer` function handling all `TimerAction` cases
+
+**PASS.** All six action types are implemented correctly in `src/context/TimerContext.tsx:30-93`:
+
+| Action | Implementation | Evidence |
+|---|---|---|
+| `START` | Sets `endTimestamp = Date.now() + remaining * 1000`, status to `'running'` | Lines 32-36, tested lines test:37-46 |
+| `PAUSE` | Computes `remaining = (endTimestamp - Date.now()) / 1000`, clears `endTimestamp`, status `'paused'` | Lines 39-50, tested lines test:49-91 |
+| `RESET` | Restores `remainingSeconds = durationSeconds`, status `'idle'`, clears `endTimestamp` | Lines 53-58, tested lines test:94-110 |
+| `TICK` | Updates `remainingSeconds` from `endTimestamp - Date.now()`, clamped to 0 | Lines 60-67, tested lines test:112-147 |
+| `FINISH` | Sets status `'finished'`, `remainingSeconds = 0`, clears `endTimestamp` | Lines 69-75, tested lines test:149-163 |
+| `UPDATE_SETTINGS` | Merges `Partial<TimerConfig>` with id-overwrite protection, syncs remaining on idle | Lines 77-89, tested lines test:166-221 |
+
+#### AC2: `TimerProvider` component with `useReducer`, initialized from 6 default presets
+
+**PASS.** `TimerProvider` at line 213 uses `useReducer(timerReducer, undefined, loadInitialState)`. The `loadInitialState` function (line 141) falls back to `DEFAULT_PRESETS.map(...)` which creates 6 timers with `status='idle'`, `remainingSeconds=durationSeconds`, `endTimestamp=null`. `DEFAULT_PRESETS` in `src/data/presets.ts` contains exactly 6 entries with unique ids.
+
+#### AC3: localStorage persistence
+
+**PASS.** 
+- **Persist on every state change:** `useEffect` at line 217-219 calls `persistState(timers)` on every change via `[timers]` dependency.
+- **Restore running/paused timers:** `loadInitialState` (line 141) reads from localStorage, `reconcileTimer` (line 169) handles reconciliation:
+  - `endTimestamp > Date.now()` → stays running with recalculated remaining (line 172-179)
+  - `endTimestamp < Date.now()` → marked finished with remaining=0 (line 182)
+- **Configs persisted:** `PersistedTimer` interface (line 102-110) includes both config fields (`id`, `label`, `durationSeconds`, `color`) and runtime state (`status`, `remainingSeconds`, `endTimestamp`).
+
+#### AC4: `useTimerContext()` custom hook that throws outside provider
+
+**PASS.** `useTimerContext` at line 233-238 checks for `null` context and throws `"useTimerContext must be used within a TimerProvider"`. Tested at test:365-374.
+
+---
+
+### Findings
+
+#### 1. ESLint config modification is out of scope — **medium**
+
+**File:** `eslint.config.js` (new file, untracked)
+
+The task added an entirely new `eslint.config.js` and added 6 ESLint-related devDependencies (`@eslint/js`, `eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, `globals`, `typescript-eslint`) to `package.json`. The task description is about implementing TimerContext, not setting up ESLint infrastructure. The eslint config also contains a task-specific allowlist (`allowExportNames: ['timerReducer', 'useTimerContext']` at line 23) — a config detail that should be addressed project-wide, not per-task.
+
+**Impact:** These changes could conflict with other parallel tasks or the coordinator's expected project structure. The package-lock.json diff is 1363 lines due to these additions.
+
+#### 2. `UPDATE_SETTINGS` allows merging `status`, `remainingSeconds`, `endTimestamp` via type widening — **low**
+
+**File:** `src/context/TimerContext.tsx:77-89`
+
+The action type is `{ settings: Partial<TimerConfig> }` where `TimerConfig` only has `id`, `label`, `durationSeconds`, `color`. The spread `{ ...timer, ...safeSettings }` is type-safe at the TypeScript level — `safeSettings` can only contain `TimerConfig` fields (minus `id`). The `_id` destructure correctly prevents id overwrite. This is well-handled.
+
+No finding here — the implementation is correct. (Self-corrected during analysis.)
+
+#### 3. Reconciliation only handles `status === 'running'` timers, not `paused` with stale `endTimestamp` — **low**
+
+**File:** `src/context/TimerContext.tsx:169-185`
+
+The `reconcileTimer` function only reconciles timers where `status === 'running' && endTimestamp !== null`. A paused timer always has `endTimestamp = null` (set by the PAUSE action), so this is the correct behavior. Idle and finished timers don't need reconciliation either.
+
+No actionable finding — the implementation correctly matches the spec.
+
+#### 4. `useEffect` persistence fires on initial render — **low**
+
+**File:** `src/context/TimerContext.tsx:217-219`
+
+The `useEffect(() => { persistState(timers); }, [timers])` fires on the initial render, immediately writing the loaded state back to localStorage. When data is loaded from localStorage and reconciled (e.g., a running timer's remaining is recalculated), this is actually desirable — it persists the reconciled state. For the fresh-defaults case, it writes defaults to storage, which is harmless and arguably useful.
+
+No actionable finding — this is acceptable behavior.
+
+#### 5. Test file uses hardcoded storage key rather than importing — **low**
+
+**File:** `src/context/TimerContext.test.tsx:9`
+
+The test declares `const STORAGE_KEY = 'milk-tea-timers-state'` separately from the source. If the key changes in the source, the tests would silently test the wrong key. However, the storage key is an internal implementation detail not exported from the module, so duplicating it is a reasonable pragmatic choice.
+
+**Impact:** Minor maintenance risk if the key is ever changed.
+
+---
+
+### Final Assessment
+
+**The implementation is correct and complete.** All four acceptance criteria are fully met with strong test coverage (24 tests). The code is well-structured with proper JSDoc, strict TypeScript compliance, clean ESLint output, and thoughtful edge-case handling (clamping, id-overwrite protection, corrupted localStorage fallback).
+
+The only substantive finding is the **medium-severity** out-of-scope ESLint infrastructure addition, which adds risk of merge conflicts with parallel tasks and modifies shared project config (`package.json`) beyond what the task requires.
+---

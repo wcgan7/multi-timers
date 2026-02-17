@@ -1,0 +1,89 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have all the information needed for a complete review. Let me compile the findings.
+
+---
+
+## Review Findings: Timer State Management with Context + Reducer
+
+### Acceptance Criteria Evaluation
+
+#### (1) timerReducer function handling all TimerAction cases — **PASS**
+
+All 6 action types are handled correctly:
+
+| Action | Implementation | Verdict |
+|---|---|---|
+| **START** | Sets `status='running'`, computes `endTimestamp = Date.now() + remainingSeconds * 1000` | Correct (line 31–36) |
+| **PAUSE** | Computes `remainingSeconds` from `endTimestamp - Date.now()`, clears `endTimestamp`, sets `status='paused'` | Correct (line 38–50) |
+| **RESET** | Restores `remainingSeconds = durationSeconds`, sets `status='idle'`, clears `endTimestamp` | Correct (line 52–58) |
+| **TICK** | Updates `remainingSeconds` from `endTimestamp - Date.now()`, guards against null `endTimestamp` | Correct (line 60–67) |
+| **FINISH** | Sets `status='finished'`, `remainingSeconds=0`, clears `endTimestamp` | Correct (line 69–75) |
+| **UPDATE_SETTINGS** | Merges `Partial<TimerConfig>`, syncs `remainingSeconds` when idle and `durationSeconds` changed | Correct (line 77–87) |
+
+The reducer is exported and pure (aside from `Date.now()` calls, which is standard for timestamp-based timers).
+
+#### (2) TimerProvider with useReducer, initializing from 6 default presets — **PASS**
+
+- `TimerProvider` (line 211) uses `useReducer(timerReducer, undefined, loadInitialState)` with lazy initialization.
+- `loadInitialState()` (line 139–160) falls back to `DEFAULT_PRESETS.map(...)` which creates 6 timers each with unique `id`, `status='idle'`, `remainingSeconds=durationSeconds`, `endTimestamp=null`.
+- `DEFAULT_PRESETS` in `src/data/presets.ts` contains exactly 6 presets with unique ids.
+
+#### (3) localStorage persistence — **PASS**
+
+- **Persist on every state change**: `useEffect(() => persistState(timers), [timers])` at line 215–217.
+- **Persists all required fields**: `PersistedTimer` interface (line 100–108) includes `id`, `label`, `durationSeconds`, `color`, `status`, `remainingSeconds`, `endTimestamp`.
+- **Restore on load**: `loadInitialState()` reads from `localStorage` and parses the data.
+- **Reconcile running timers**: `reconcileTimer()` (line 167–183) checks if `endTimestamp > Date.now()` → recompute remaining; if `endTimestamp < Date.now()` → mark finished.
+
+#### (4) Export useTimerContext() with throw guard — **PASS**
+
+- `useTimerContext()` exported at line 231, throws `Error('useTimerContext must be used within a TimerProvider')` when context is `null`.
+
+---
+
+### Findings
+
+**[medium] UPDATE_SETTINGS can overwrite runtime state fields**
+
+`src/context/TimerContext.tsx:78` — The `UPDATE_SETTINGS` case uses `{ ...timer, ...action.settings }`. Since `action.settings` is typed as `Partial<TimerConfig>` and `TimerConfig` includes `id`, a caller could dispatch `{ type: 'UPDATE_SETTINGS', id: 'x', settings: { id: 'y' } }`, changing the timer's `id` in-place. This would break the reducer's identity-based lookup (`timer.id !== action.id`) and cause the timer to become unreachable for future dispatches. While the type system doesn't prevent this, the risk is mitigated by the fact that `id` changes are unlikely in normal use, and the task spec says "merges partial TimerConfig" — so the behavior matches the spec. Noting for awareness.
+
+**[low] No unit tests for timerReducer or TimerProvider**
+
+The task description doesn't explicitly require tests, but the project has tests for other modules (`useLongPress.test.ts`, `useTimerAnimation.test.ts`). There are no tests covering the reducer logic, localStorage persistence, or reconciliation. This is acceptable for the current step but worth noting for completeness.
+
+**[low] react-refresh/only-export-components ESLint warnings**
+
+`src/context/TimerContext.tsx:23` and `:231` — ESLint reports two warnings because the file exports both components (`TimerProvider`) and non-components (`timerReducer`, `useTimerContext`). These are warnings only (not errors) and are standard for Context+hook files. The `react-refresh` plugin flags this pattern because React Fast Refresh cannot reliably HMR files that mix component and non-component exports. This is a common and accepted pattern in React codebases.
+
+**[low] ESLint config is untracked in git**
+
+`eslint.config.js` exists on disk but is listed as untracked. The `npm run lint` command works correctly. This is a pre-existing issue not introduced by this task.
+
+**[low] `as TimerState` type assertion in reconcileTimer**
+
+`src/context/TimerContext.tsx:182` — The `return { ...t } as TimerState` assertion in the default branch of `reconcileTimer` is used because `PersistedTimer` doesn't extend `TimerState` (it's a plain interface). The spread `{ ...t }` has type `PersistedTimer`, which structurally matches `TimerState` but TypeScript needs the explicit assertion. The assertion is safe since `PersistedTimer` has all the same fields, but a cleaner approach would be to explicitly construct the `TimerState` or have `PersistedTimer` extend `TimerState`.
+
+---
+
+### Summary
+
+| Severity | Count | Details |
+|---|---|---|
+| Critical | 0 | — |
+| High | 0 | — |
+| Medium | 1 | UPDATE_SETTINGS can mutate `id` field |
+| Low | 4 | No tests, ESLint warnings, untracked eslint config, type assertion |
+
+**Overall assessment**: The implementation is solid and meets all 4 acceptance criteria specified in the task. TypeScript compiles cleanly with strict mode (`tsc --noEmit` passes with zero errors). ESLint passes with only 2 non-blocking warnings. All existing tests pass. The code is well-structured with clear JSDoc documentation on all exported symbols. The localStorage persistence with wall-clock reconciliation is correctly implemented.
+---

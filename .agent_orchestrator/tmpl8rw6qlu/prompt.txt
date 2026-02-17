@@ -1,0 +1,59 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+All 93 tests pass across the full test suite — no regressions.
+
+---
+
+## Review Findings
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Status | Evidence |
+|---|-----------|--------|----------|
+| 1 | `src/workers/timer.worker.ts` — shared Web Worker with `setInterval` at 250ms posting `{ type: 'tick', now: Date.now() }` | **PASS** | `timer.worker.ts:17,23-25` — `TICK_INTERVAL_MS = 250`, posts `{ type: 'tick', now: Date.now() }` |
+| 2 | Worker accepts `'start'` and `'stop'` commands via `postMessage` | **PASS** | `timer.worker.ts:35-49` — `onmessage` handler with switch on `data.command`, handles `'start'` and `'stop'` |
+| 3 | `src/hooks/useTimer.ts` — initializes singleton Web Worker shared across all timer instances | **PASS** | `useTimer.ts:25-28,104-128` — module-scoped singleton with `workerRefCount` for lifecycle management |
+| 4 | On START: computes `endTimestamp = Date.now() + remainingMs`, dispatches START, persists to localStorage | **PASS** | `useTimer.ts:287-293` dispatches `START`; `TimerContext.tsx:36-42` reducer computes `endTimestamp = Date.now() + timer.remainingSeconds * 1000`; `TimerContext.tsx:138-140` persists via `useEffect` on state change |
+| 5 | On PAUSE: computes `remaining = endTimestamp - Date.now()`, dispatches PAUSE, updates localStorage | **PASS** | `useTimer.ts:295-300` dispatches `PAUSE`; `TimerContext.tsx:43-52` reducer computes remaining; auto-persisted |
+| 6 | On each Worker tick: computes `remaining = max(0, endTimestamp - Date.now())`, dispatches TICK, dispatches FINISH when remaining hits 0 | **PASS** | `useTimer.ts:168-180` `evaluateRunningTimer` computes remaining, dispatches TICK or FINISH; `useTimer.ts:223-234` registers per-timer tick listener |
+| 7 | Adds `visibilitychange`, `pageshow`, and `focus` event listeners for resume recovery | **PASS** | `useTimer.ts:240-262` — all three listeners registered with proper cleanup |
+| 8 | Falls back to main-thread `setInterval` at 250ms if Web Worker fails | **PASS** | `useTimer.ts:52-54` fallback in `requestStart`; `useTimer.ts:116-122` fallback on `onerror`; `useTimer.ts:124-127` fallback on constructor throw |
+| 9 | Returns `{ start, pause, reset, toggleStartPause }` functions per timer | **PASS** | `useTimer.ts:152-161` interface definition; `useTimer.ts:325` returned object |
+| 10 | JSDoc on exported symbols | **PASS** | All exports have JSDoc: `UseTimerReturn` (line 151), `useTimer` (line 183), `__resetForTesting` (line 329), worker module header (lines 1-10) |
+| 11 | Strict tsconfig (no `any`) | **PASS** | `tsconfig.app.json` has `"strict": true`; `tsc --noEmit` passes with zero errors |
+| 12 | Compile-check with `tsc --noEmit` | **PASS** | Ran successfully with no errors |
+| 13 | Lint with ESLint | **PASS** | `npx eslint` on all 4 files — clean, no warnings or errors |
+| 14 | Tests pass | **PASS** | 34 tests for the two new files pass; full suite of 93 tests passes with no regressions |
+
+### Findings
+
+**Finding 1: `timer` used outside dependency array in useEffect** — Severity: **low**
+
+`useTimer.ts:270-281` — The effect at line 270 reads `timer?.status` directly (not via ref) but only lists `[id]` as a dependency. This is intentional (status changes are managed by `start`/`pause` callbacks, only mount-time restoration needs the check), and is documented in a comment. However, it will trigger the `react-hooks/exhaustive-deps` lint rule if that plugin is ever added. Currently not an issue since the project doesn't use the `eslint-plugin-react-hooks` rule — but worth noting for future-proofing.
+
+**Finding 2: No assertion of state changes in some tests** — Severity: **low**
+
+Several tests in `useTimer.test.tsx` (e.g., lines 89-99 "pause dispatches PAUSE", lines 101-111 "reset dispatches RESET") perform actions but don't assert any observable outcome — they only verify no exceptions are thrown. This provides coverage of the code paths but not behavioral correctness. The test file as a whole does test the critical paths (FINISH dispatch, visibility recovery, worker commands), so this is a minor test-quality concern, not a functional gap.
+
+**Finding 3: `__resetForTesting` export leaks into production types** — Severity: **low**
+
+`useTimer.ts:335-350` — The `__resetForTesting` export is conditionally `undefined` at runtime in production, but its type is always visible in the module's type exports (`(() => void) | undefined`). This is a minor API hygiene concern — consumers could import it and need to null-check. The conditional assignment pattern is reasonable for test-only utilities and doesn't affect runtime behavior.
+
+**Finding 4: Worker `onmessage` ignores the `now` field from tick messages** — Severity: **low**
+
+`useTimer.ts:113-115` — The worker posts `{ type: 'tick', now: Date.now() }` but the hook's `onmessage` handler ignores the `now` field entirely and calls `broadcastTick()` without forwarding it. Each tick listener independently calls `Date.now()` to compute remaining time. This is actually the *correct* approach (avoids stale `now` from message transit delay) but makes the worker's `now` field unused/vestigial. Harmless overhead.
+
+### Summary
+
+**All acceptance criteria are met.** The implementation is clean, well-structured, and correct. The singleton pattern with ref-counting, id-based deduplication for StrictMode compatibility, and fallback mechanism are all well-designed. All 34 new tests pass with no regressions to the existing 59 tests. TypeScript strict mode compiles cleanly, and ESLint reports no issues. The 4 findings are all **low** severity and represent minor improvements rather than issues.
+---

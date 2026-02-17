@@ -1,0 +1,35 @@
+You are an autonomous coding agent managed by a coordinator process.
+The coordinator is the final authority on task state — it assigns steps,
+tracks progress, and handles all git commits.
+
+## Human-blocking issues
+If you encounter a problem that genuinely cannot be resolved without human
+intervention, report it as a human-blocking issue. Valid reasons:
+specification is missing or contradictory, required credentials or access
+are unavailable. Do NOT escalate code-quality concerns, design preferences,
+refactoring suggestions, or review feedback — handle those within your
+step output.
+
+Run the project's test, lint, and type-check commands for the following
+task. Do not bypass or skip tests. Report results accurately — do not
+mask failures. If you can identify the root cause of a failure, note it
+clearly so the next step can address it.
+
+Task: SVG Timer Ring Component
+Description: Build src/components/TimerRing/TimerRing.tsx and TimerRing.module.css. The component renders an SVG with two <circle> elements: (1) a background track circle (dimmed/muted color), (2) a foreground progress arc. The progress arc uses stroke-dasharray={circumference} and stroke-dashoffset={circumference * (1 - progress)} to show remaining time. Props: progress (0-1 float), color (string), size (number, defaults to reasonable size), strokeWidth (number). Apply strokeLinecap='round' for rounded ends and transform='rotate(-90)' so the arc starts from the top (12 o'clock position). The component should be a pure presentational component with no timer logic.
+Type: code
+Priority: P1
+Step: verify
+
+Review findings to address:
+  - [low] Missing default value documentation in strokeWidth and size props JSDoc (src/components/TimerRing/TimerRing.tsx:10)
+  - [low] No ESLint configuration at project root - lint script will fail
+  - [low] Progress prop typed as number rather than a narrower type, though runtime clamping is correctly applied (src/components/TimerRing/TimerRing.tsx:7)
+  - [low] Track circle hardcodes white-based stroke color assuming dark background (src/components/TimerRing/TimerRing.module.css:6)
+
+## Guardrails
+- Do NOT commit, push, or rebase — the coordinator handles all commits.
+- Do NOT modify files under `.agent_orchestrator/` — those are coordinator state.
+- Do NOT suppress or down-rank review findings.
+- Prefer fixing issues over escalating; escalate only when truly stuck.
+- Be explicit about risks, uncertainty, and assumptions.

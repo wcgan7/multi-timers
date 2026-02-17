@@ -1,0 +1,92 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Both pass clean. Now I have everything I need for a thorough review.
+
+---
+
+## Review: Timer Cell Component (TimerCell)
+
+### Files Changed
+| File | Status |
+|------|--------|
+| `src/components/TimerCell/TimerCell.tsx` | New (257 lines) |
+| `src/components/TimerCell/TimerCell.module.css` | New (128 lines) |
+| `src/components/TimerCell/index.ts` | New (2 lines) |
+| `src/components/TimerCell/.gitkeep` | Deleted |
+
+### Compilation & Lint
+- `tsc --noEmit` (strict): **PASS** (zero errors)
+- `ESLint --max-warnings=0`: **PASS** (zero errors, zero warnings)
+
+---
+
+### Acceptance Criteria Evaluation
+
+#### 1. Composes TimerRing + centered label text + digital mm:ss countdown
+**PASS.** Lines 249–253: `<TimerRing>` rendered inside `.ringWrapper` with a `<span className={styles.label}>` absolutely positioned over it, and `<span className={styles.countdown}>` with `formatTime(remainingSeconds)` below. CSS `.label` is `position: absolute` centered. `.countdown` uses `font-variant-numeric: tabular-nums` for stable digit widths.
+
+#### 2. Single click → START (idle/paused) or PAUSE (running)
+**PASS.** `handleSingleClick` (lines 146–157) dispatches `start()` for idle/paused, `pause()` for running, `reset()` for finished. The task description says "START if idle/paused, PAUSE if running" — the implementation additionally handles `finished → reset` which is a reasonable UX enhancement documented in the JSDoc (line 53).
+
+#### 3. Double click → RESET (restore to full duration)
+**PASS.** `handleDoubleClick` (lines 159–161) calls `reset()`. Click disambiguation implemented via `handlePress` (lines 172–185) with 250ms delay.
+
+#### 4. Right-click (desktop) → preventDefault, open SettingsModal
+**PASS.** `handleContextMenu` (lines 207–213) calls `e.preventDefault()` then `openSettings()`.
+
+#### 5. Long-press (mobile) → open SettingsModal via useLongPress hook
+**PASS.** Lines 233–236 use `useLongPress({ onLongPress: openSettings, onPress: handlePress })`. Long-press handlers are spread onto the root div (line 244).
+
+#### 6. Click vs double-click disambiguation with ~250ms delay
+**PASS.** `CLICK_DELAY_MS = 250` (line 12). `handlePress` (lines 172–185) sets a `setTimeout` on first click; a second click within the window clears it and fires double-click. Cleanup on unmount at lines 137–143.
+
+#### 7. Visual state: idle (dimmed ring)
+**PASS.** CSS `.idle` sets `opacity: 0.55` (line 57), with hover → `0.75`.
+
+#### 8. Visual state: running (animated ring draining via useTimerAnimation)
+**PASS.** `useTimerAnimation` called (lines 118–121) only when `isRunning` is true; progress fed to `<TimerRing progress={displayProgress}>`. CSS `.running` has `opacity: 1`.
+
+#### 9. Visual state: paused (pulsing CSS animation)
+**PASS.** CSS `.paused` applies `animation: pulse 1.5s ease-in-out infinite` (line 75). `@keyframes pulse` cycles opacity 1 → 0.4 → 1.
+
+#### 10. Visual state: finished (ring empty + flash/glow CSS)
+**PASS.** CSS `.finished` applies `animation: flash 0.8s ease-in-out infinite alternate` (line 95). Flashes opacity 0.5→1 and brightness 1→1.4.
+
+#### 11. Uses useTimerContext for state and useTimer for control
+**PASS.** `useTimerContext()` at line 63 provides `timers` array. `useTimer(id)` at line 112 provides `start`, `pause`, `reset`. All interface signatures verified against source.
+
+#### 12. JSDoc on exported symbols
+**PASS.** `TimerCellProps` (line 14), `TimerCell` (lines 47–61), and the barrel export all have JSDoc. Internal helpers (`statusClass`, `TimerCellInner`) also documented.
+
+#### 13. Strict tsconfig (no `any`)
+**PASS.** No `any` found in the implementation. `tsc --noEmit --strict` passes cleanly.
+
+---
+
+### Findings
+
+**No critical or high severity issues found.**
+
+| # | Severity | Finding | Location | Detail |
+|---|----------|---------|----------|--------|
+| 1 | **low** | `pointercancel` handler could be consolidated into `useLongPress` | `TimerCell.tsx:221-229` | The `handlePointerCancel` clears the click disambiguation timer but the long-press hook doesn't receive `onPointerCancel`. This works correctly as-is (two independent concerns), but could be cleaner if the long-press hook also handled cancellation. Not a bug. |
+| 2 | **low** | Single click on `finished` triggers `reset()` — undocumented in task spec | `TimerCell.tsx:149-152` | The task spec says "Single click → START (idle/paused) or PAUSE (running)". The implementation adds `finished → reset()` on single click. This is a sensible UX choice (documented in JSDoc line 53) but deviates from the literal spec. |
+| 3 | **low** | `prefers-reduced-motion` media query handles paused/finished but not running animation | `TimerCell.module.css:116-127` | The running state relies on `useTimerAnimation` (JS-driven, not CSS animation), so it's not affected by `prefers-reduced-motion`. This is correct behavior — rAF-based progress is functional, not decorative. The paused pulse and finished flash are decorative and properly disabled. |
+| 4 | **low** | Keyboard accessibility: Enter/Space bypass double-click disambiguation | `TimerCell.tsx:191-199` | This is intentional and documented (line 189: "double-tap reset is unexpected for screen-reader users"). No double-click equivalent for keyboard reset. Users would need another mechanism (settings modal) to reset via keyboard. Acceptable trade-off. |
+
+### Summary
+
+The implementation is thorough and well-engineered. All 13 acceptance criteria are met. The code compiles cleanly under strict TypeScript, passes ESLint with zero warnings, and correctly integrates with all dependency interfaces (`useTimerContext`, `useTimer`, `useTimerAnimation`, `useLongPress`, `TimerRing`, `formatTime`). The component properly separates the early-return guard from the hook-bearing inner component to respect React's rules-of-hooks. Click/double-click disambiguation is correctly implemented with proper cleanup. CSS visual states cover all four timer statuses with appropriate `prefers-reduced-motion` fallbacks. The only findings are low-severity observations about minor spec deviations and design choices, none of which require changes.
+
+**Verdict: PASS — ready to commit.**
+---

@@ -1,0 +1,2261 @@
+version: 3
+review_cycles:
+- id: rc-12e55f44b1
+  task_id: task-109254ad65
+  attempt: 1
+  findings: []
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 0
+  decision: approved
+  created_at: '2026-02-16T18:20:38.076518+00:00'
+- id: rc-d436cfed3c
+  task_id: task-de698959ec
+  attempt: 1
+  findings: []
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 0
+  decision: approved
+  created_at: '2026-02-17T05:04:32.161006+00:00'
+- id: rc-0ca32325f1
+  task_id: task-a9b2d6c2e9
+  attempt: 1
+  findings: []
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 0
+  decision: approved
+  created_at: '2026-02-17T05:08:03.202134+00:00'
+- id: rc-0a40f064e6
+  task_id: task-427901cce7
+  attempt: 1
+  findings: []
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 0
+  decision: approved
+  created_at: '2026-02-17T05:12:13.140327+00:00'
+- id: rc-202901acf1
+  task_id: task-4249706868
+  attempt: 1
+  findings:
+  - id: task-4249706868-a1-0
+    task_id: task-4249706868
+    severity: medium
+    category: bug
+    summary: Unsafe cast of parsed localStorage data with no runtime validation of
+      shape
+    file: src/context/TimerContext.tsx
+    line: 54
+    suggested_fix: Add minimal structural checks (verify each element has id, status,
+      durationSeconds of correct types) or wrap the map in a try/catch that falls
+      back to defaults on per-element failure
+    status: open
+  - id: task-4249706868-a1-1
+    task_id: task-4249706868
+    severity: medium
+    category: bug
+    summary: UPDATE_SETTINGS can overwrite timer id via spread of action.settings,
+      breaking timer identity
+    file: src/context/TimerContext.tsx
+    line: 153
+    suggested_fix: 'Exclude id from the merge: const { id: _id, ...rest } = action.settings;
+      and spread rest only'
+    status: open
+  - id: task-4249706868-a1-2
+    task_id: task-4249706868
+    severity: low
+    category: maintainability
+    summary: No unit tests for timerReducer or TimerProvider despite project convention
+      of testing hooks
+    file: ''
+    line: 0
+    suggested_fix: Add a TimerContext.test.tsx file with tests for the reducer and
+      provider
+    status: open
+  - id: task-4249706868-a1-3
+    task_id: task-4249706868
+    severity: low
+    category: bug
+    summary: loadPersistedState doesn't handle persisted array length differing from
+      preset count on version changes
+    file: src/context/TimerContext.tsx
+    line: 54
+    suggested_fix: Merge persisted state with current presets, adding new presets
+      and removing stale ones
+    status: open
+  - id: task-4249706868-a1-4
+    task_id: task-4249706868
+    severity: low
+    category: maintainability
+    summary: JSDoc missing on loadPersistedState return semantics for the empty array
+      edge case
+    file: src/context/TimerContext.tsx
+    line: 44
+    suggested_fix: Document the parsed.length === 0 guard and its fallback behavior
+      in the JSDoc
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 2
+    low: 3
+  decision: changes_requested
+  created_at: '2026-02-17T05:33:57.961180+00:00'
+- id: rc-17c684b9e8
+  task_id: task-4249706868
+  attempt: 2
+  findings:
+  - id: task-4249706868-a2-0
+    task_id: task-4249706868
+    severity: low
+    category: maintainability
+    summary: No ESLint config at project root; `npm run lint` would fail or use defaults
+      only (pre-existing issue, not introduced by this task)
+    file: ''
+    line: 0
+    suggested_fix: Add an eslint.config.js or .eslintrc file at the project root
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 1
+  decision: changes_requested
+  created_at: '2026-02-17T05:40:11.759190+00:00'
+- id: rc-2da78dd320
+  task_id: task-743417bf89
+  attempt: 1
+  findings:
+  - id: task-743417bf89-a1-0
+    task_id: task-743417bf89
+    severity: low
+    category: maintainability
+    summary: Missing default value documentation in strokeWidth and size props JSDoc
+    file: src/components/TimerRing/TimerRing.tsx
+    line: 10
+    suggested_fix: Add @default annotations to the size and strokeWidth prop JSDoc
+      comments
+    status: open
+  - id: task-743417bf89-a1-1
+    task_id: task-743417bf89
+    severity: low
+    category: other
+    summary: No ESLint configuration at project root - lint script will fail
+    file: ''
+    line: 0
+    suggested_fix: Add an eslint.config.js at project root (pre-existing issue, not
+      introduced by this task)
+    status: open
+  - id: task-743417bf89-a1-2
+    task_id: task-743417bf89
+    severity: low
+    category: style
+    summary: Progress prop typed as number rather than a narrower type, though runtime
+      clamping is correctly applied
+    file: src/components/TimerRing/TimerRing.tsx
+    line: 7
+    suggested_fix: ''
+    status: open
+  - id: task-743417bf89-a1-3
+    task_id: task-743417bf89
+    severity: low
+    category: maintainability
+    summary: Track circle hardcodes white-based stroke color assuming dark background
+    file: src/components/TimerRing/TimerRing.module.css
+    line: 6
+    suggested_fix: Consider using a CSS custom property for the track color to support
+      different themes
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 4
+  decision: changes_requested
+  created_at: '2026-02-17T05:51:38.461325+00:00'
+- id: rc-6017e26b2e
+  task_id: task-4249706868
+  attempt: 1
+  findings:
+  - id: task-4249706868-a1-0
+    task_id: task-4249706868
+    severity: medium
+    category: bug
+    summary: UPDATE_SETTINGS can overwrite timer id field, making the timer unreachable
+      for future dispatches
+    file: src/context/TimerContext.tsx
+    line: 78
+    suggested_fix: Exclude 'id' from the spread of action.settings, e.g. destructure
+      and omit id before merging
+    status: open
+  - id: task-4249706868-a1-1
+    task_id: task-4249706868
+    severity: low
+    category: maintainability
+    summary: No unit tests for timerReducer, TimerProvider, localStorage persistence,
+      or reconciliation logic
+    file: ''
+    line: 0
+    suggested_fix: Add unit tests covering reducer actions, persistence round-trip,
+      and running-timer reconciliation
+    status: open
+  - id: task-4249706868-a1-2
+    task_id: task-4249706868
+    severity: low
+    category: style
+    summary: react-refresh/only-export-components ESLint warnings due to mixing component
+      and non-component exports
+    file: src/context/TimerContext.tsx
+    line: 23
+    suggested_fix: Suppress with eslint-disable comment or separate exports into different
+      files
+    status: open
+  - id: task-4249706868-a1-3
+    task_id: task-4249706868
+    severity: low
+    category: other
+    summary: eslint.config.js is untracked in git (pre-existing issue)
+    file: eslint.config.js
+    line: 0
+    suggested_fix: Add eslint.config.js to git or to .gitignore
+    status: open
+  - id: task-4249706868-a1-4
+    task_id: task-4249706868
+    severity: low
+    category: style
+    summary: Unnecessary 'as TimerState' type assertion in reconcileTimer default
+      branch
+    file: src/context/TimerContext.tsx
+    line: 182
+    suggested_fix: Explicitly construct the TimerState object or have PersistedTimer
+      extend TimerState
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 4
+  decision: changes_requested
+  created_at: '2026-02-17T05:56:14.078150+00:00'
+- id: rc-8f605de72d
+  task_id: task-4249706868
+  attempt: 2
+  findings:
+  - id: task-4249706868-a2-0
+    task_id: task-4249706868
+    severity: medium
+    category: other
+    summary: ESLint config and 6 devDependencies added out of scope of TimerContext
+      task, risking merge conflicts with parallel tasks
+    file: eslint.config.js
+    line: 0
+    suggested_fix: Remove eslint.config.js and the 6 ESLint-related devDependencies
+      from package.json; defer ESLint setup to a dedicated task or the coordinator
+    status: open
+  - id: task-4249706868-a2-1
+    task_id: task-4249706868
+    severity: low
+    category: maintainability
+    summary: Test file hardcodes localStorage key instead of importing from source
+    file: src/context/TimerContext.test.tsx
+    line: 9
+    suggested_fix: Export the storage key constant from TimerContext and import it
+      in the test, or accept the duplication with a comment noting the coupling
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 1
+  decision: changes_requested
+  created_at: '2026-02-17T06:02:38.032184+00:00'
+- id: rc-33dc003a0a
+  task_id: task-4249706868
+  attempt: 3
+  findings:
+  - id: task-4249706868-a3-0
+    task_id: task-4249706868
+    severity: low
+    category: other
+    summary: No ESLint configuration in the project; ESLint cannot be run despite
+      task specifying it
+    file: ''
+    line: 0
+    suggested_fix: Add an eslint.config.js at the project root
+    status: open
+  - id: task-4249706868-a3-1
+    task_id: task-4249706868
+    severity: low
+    category: maintainability
+    summary: PersistedTimer interface manually redeclares all TimerState fields; won't
+      auto-update if TimerState gains new fields
+    file: src/context/TimerContext.tsx
+    line: 102
+    suggested_fix: Consider deriving PersistedTimer from TimerState using Pick or
+      Omit utility types
+    status: open
+  - id: task-4249706868-a3-2
+    task_id: task-4249706868
+    severity: low
+    category: bug
+    summary: reconcileTimer only handles running timers; paused timers with a stale
+      endTimestamp would not be reconciled
+    file: src/context/TimerContext.tsx
+    line: 170
+    suggested_fix: Not a practical issue since PAUSE always clears endTimestamp, but
+      could add a defensive check for paused timers with non-null endTimestamp
+    status: open
+  - id: task-4249706868-a3-3
+    task_id: task-4249706868
+    severity: low
+    category: other
+    summary: Math.round used for ms-to-seconds conversion instead of Math.ceil or
+      Math.floor; may show 30s when 29.6s remain
+    file: src/context/TimerContext.tsx
+    line: 44
+    suggested_fix: Consider using Math.ceil for user-facing remaining time to avoid
+      showing 0 before timer finishes
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 4
+  decision: changes_requested
+  created_at: '2026-02-17T06:07:19.030203+00:00'
+- id: rc-c6b606a93e
+  task_id: task-743417bf89
+  attempt: 1
+  findings: []
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 0
+  decision: approved
+  created_at: '2026-02-17T06:11:08.205685+00:00'
+- id: rc-d799c13a75
+  task_id: task-4249706868
+  attempt: 1
+  findings: []
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 0
+  decision: approved
+  created_at: '2026-02-17T06:23:18.973698+00:00'
+- id: rc-3f6d394dce
+  task_id: task-92a383ca23
+  attempt: 1
+  findings:
+  - id: task-92a383ca23-a1-0
+    task_id: task-92a383ca23
+    severity: high
+    category: bug
+    summary: Popover uses position:absolute with viewport-based coordinates but no
+      positioned ancestor is guaranteed, causing incorrect offset inside positioned
+      containers
+    file: src/components/SettingsModal/SettingsModal.module.css
+    line: 8
+    suggested_fix: Use position:fixed on the popover (matching the overlay and viewport-based
+      coordinate calculations) or render via a portal at the document root
+    status: open
+  - id: task-92a383ca23-a1-1
+    task_id: task-92a383ca23
+    severity: medium
+    category: bug
+    summary: "Position computation runs only once on mount \u2014 no resize/scroll\
+      \ handler to keep popover within viewport bounds"
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 66
+    suggested_fix: Add resize and scroll event listeners that re-run computePosition
+      while the popover is open
+    status: open
+  - id: task-92a383ca23-a1-2
+    task_id: task-92a383ca23
+    severity: low
+    category: bug
+    summary: Overlay does not prevent scroll on underlying page, allowing anchor to
+      move while popover stays in place
+    file: src/components/SettingsModal/SettingsModal.module.css
+    line: 1
+    suggested_fix: Prevent scroll/wheel event propagation on the overlay or set overflow:hidden
+      on body while popover is open
+    status: open
+  - id: task-92a383ca23-a1-3
+    task_id: task-92a383ca23
+    severity: low
+    category: bug
+    summary: Setting both minutes and seconds to 0 silently reverts to old duration
+      with no user feedback
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 117
+    suggested_fix: Show a validation message or disable the Apply button when total
+      seconds is 0
+    status: open
+  - id: task-92a383ca23-a1-4
+    task_id: task-92a383ca23
+    severity: low
+    category: maintainability
+    summary: COLOR_PALETTE hardcodes colors matching presets.ts with no programmatic
+      link to the source of truth
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 7
+    suggested_fix: Import default colors from presets.ts or add a comment linking
+      to the source of truth
+    status: open
+  - id: task-92a383ca23-a1-5
+    task_id: task-92a383ca23
+    severity: low
+    category: other
+    summary: "No aria-modal or focus trap \u2014 tab navigation can escape the popover\
+      \ into elements behind the overlay"
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 0
+    suggested_fix: Add aria-modal='true' and implement a focus trap within the dialog
+    status: open
+  open_counts:
+    critical: 0
+    high: 1
+    medium: 1
+    low: 4
+  decision: changes_requested
+  created_at: '2026-02-17T06:46:26.874068+00:00'
+- id: rc-88033a8e52
+  task_id: task-c4f0f4f64a
+  attempt: 1
+  findings:
+  - id: task-c4f0f4f64a-a1-0
+    task_id: task-c4f0f4f64a
+    severity: high
+    category: maintainability
+    summary: No unit tests for useTimer hook or timer.worker.ts despite complex singleton
+      worker lifecycle, fallback logic, and visibility recovery
+    file: ''
+    line: 0
+    suggested_fix: Add test files for both useTimer.ts and timer.worker.ts covering
+      singleton lifecycle, fallback, visibility recovery, and ref-count management
+    status: open
+  - id: task-c4f0f4f64a-a1-1
+    task_id: task-c4f0f4f64a
+    severity: medium
+    category: bug
+    summary: activeTimerCount can desynchronize due to double-start on mount, double
+      trackStop on FINISH + visibility event, and StrictMode rapid unmount/remount
+    file: src/hooks/useTimer.ts
+    line: 59
+    suggested_fix: Use a per-timer ref to track whether trackStart/trackStop has been
+      called, preventing double-increment or double-decrement
+    status: open
+  - id: task-c4f0f4f64a-a1-2
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: recalc and onTick contain nearly character-for-character duplicated logic
+      for computing remaining time and dispatching FINISH/TICK
+    file: src/hooks/useTimer.ts
+    line: 207
+    suggested_fix: Extract the shared logic into a common helper function called by
+      both onTick and recalc
+    status: open
+  - id: task-c4f0f4f64a-a1-3
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: "Worker tick message includes a 'now' field that is never consumed on\
+      \ the main thread \u2014 dead data inflating message size"
+    file: src/workers/timer.worker.ts
+    line: 24
+    suggested_fix: Remove the 'now' field from the tick message or use it in the main
+      thread instead of calling Date.now() separately
+    status: open
+  - id: task-c4f0f4f64a-a1-4
+    task_id: task-c4f0f4f64a
+    severity: medium
+    category: bug
+    summary: StrictMode double-mount causes mountedTrackingRef to not reset, preventing
+      trackStart from being called on the second mount for running timers restored
+      from localStorage
+    file: src/hooks/useTimer.ts
+    line: 242
+    suggested_fix: Add a cleanup function in the mount effect that resets mountedTrackingRef.current
+      to false
+    status: open
+  - id: task-c4f0f4f64a-a1-5
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: style
+    summary: Module-scoped interfaces (WorkerTick, WorkerCommand) lack JSDoc documentation
+      per language standards
+    file: src/hooks/useTimer.ts
+    line: 9
+    suggested_fix: Add JSDoc comments to WorkerTick and WorkerCommand interfaces
+    status: open
+  open_counts:
+    critical: 0
+    high: 1
+    medium: 2
+    low: 3
+  decision: changes_requested
+  created_at: '2026-02-17T06:48:22.168668+00:00'
+- id: rc-a07cdf2991
+  task_id: task-92a383ca23
+  attempt: 2
+  findings:
+  - id: task-92a383ca23-a2-0
+    task_id: task-92a383ca23
+    severity: low
+    category: maintainability
+    summary: Label allows empty/whitespace-only value but silently reverts to original
+      instead of showing validation message
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 178
+    suggested_fix: Consider showing a validation message when label is empty rather
+      than silently reverting
+    status: open
+  - id: task-92a383ca23-a2-1
+    task_id: task-92a383ca23
+    severity: low
+    category: other
+    summary: Color swatch aria-label uses raw hex string instead of human-readable
+      color name
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 291
+    suggested_fix: Map hex colors to human-readable names for aria-label values
+    status: open
+  - id: task-92a383ca23-a2-2
+    task_id: task-92a383ca23
+    severity: low
+    category: other
+    summary: No wrapping <form> element so Enter key does not submit/apply settings
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 198
+    suggested_fix: Wrap popover content in a <form> with onSubmit calling handleApply
+    status: open
+  - id: task-92a383ca23-a2-3
+    task_id: task-92a383ca23
+    severity: low
+    category: style
+    summary: Focus trap uses non-null assertion (popover!) on a closure-captured ref
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 127
+    suggested_fix: Acceptable as-is due to early return guard; optionally assign to
+      a const to avoid the assertion
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 4
+  decision: changes_requested
+  created_at: '2026-02-17T06:52:26.587765+00:00'
+- id: rc-c149c69fa5
+  task_id: task-92a383ca23
+  attempt: 3
+  findings:
+  - id: task-92a383ca23-a3-0
+    task_id: task-92a383ca23
+    severity: low
+    category: maintainability
+    summary: Duration error message not associated with inputs via aria-describedby,
+      reducing accessibility
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 319
+    suggested_fix: Add aria-describedby on the minutes and/or seconds inputs pointing
+      to the duration error element's id
+    status: open
+  - id: task-92a383ca23-a3-1
+    task_id: task-92a383ca23
+    severity: low
+    category: bug
+    summary: Potential duplicate color swatches if a preset color hex matches an extra
+      color hex (theoretical, no current overlap)
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 0
+    suggested_fix: Deduplicate the combined color list by hex value before rendering
+    status: open
+  - id: task-92a383ca23-a3-2
+    task_id: task-92a383ca23
+    severity: low
+    category: maintainability
+    summary: CSS uses hardcoded dark theme colors instead of CSS custom properties,
+      making future theming harder
+    file: src/components/SettingsModal/SettingsModal.module.css
+    line: 0
+    suggested_fix: Extract color values into CSS custom properties for easier theme
+      support
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 3
+  decision: changes_requested
+  created_at: '2026-02-17T06:57:11.069486+00:00'
+- id: rc-4184fae4d6
+  task_id: task-c4f0f4f64a
+  attempt: 2
+  findings:
+  - id: task-c4f0f4f64a-a2-0
+    task_id: task-c4f0f4f64a
+    severity: medium
+    category: bug
+    summary: 'Tick message omits `now: Date.now()` field specified in task description'
+    file: src/workers/timer.worker.ts
+    line: 24
+    suggested_fix: 'Change postMessage({ type: ''tick'' }) to postMessage({ type:
+      ''tick'', now: Date.now() }) to match the spec'
+    status: open
+  - id: task-c4f0f4f64a-a2-1
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: Mount-only useEffect uses `id` without it in dependency array
+    file: src/hooks/useTimer.ts
+    line: 280
+    suggested_fix: Add `id` to the dependency array or document why it is intentionally
+      omitted
+    status: open
+  - id: task-c4f0f4f64a-a2-2
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: '`__resetForTesting` export is available in production builds with no
+      env guard'
+    file: src/hooks/useTimer.ts
+    line: 332
+    suggested_fix: Wrap export in a process.env.NODE_ENV check or rely on tree-shaking;
+      naming convention is sufficient for now
+    status: open
+  - id: task-c4f0f4f64a-a2-3
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: bug
+    summary: Worker message handler has no defensive validation of `e.data` or unknown
+      commands
+    file: src/workers/timer.worker.ts
+    line: 35
+    suggested_fix: Add a null check for `e.data` and optionally a `default` case in
+      the switch statement
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 3
+  decision: changes_requested
+  created_at: '2026-02-17T07:01:33.547624+00:00'
+- id: rc-2412ccf618
+  task_id: task-92a383ca23
+  attempt: 4
+  findings:
+  - id: task-92a383ca23-a4-0
+    task_id: task-92a383ca23
+    severity: medium
+    category: maintainability
+    summary: CSS hardcodes dark theme values instead of referencing global theme variables
+    file: src/components/SettingsModal/SettingsModal.module.css
+    line: 0
+    suggested_fix: 'Use CSS custom properties from a global theme instead of hardcoded
+      dark colors like #1e1e2e, #e0e0e0, etc.'
+    status: open
+  - id: task-92a383ca23-a4-1
+    task_id: task-92a383ca23
+    severity: low
+    category: bug
+    summary: Focus trap may not capture focus if autoFocus doesn't fire (e.g., React
+      StrictMode double-mount)
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 275
+    suggested_fix: Add a useEffect that programmatically focuses the label input on
+      mount as a fallback
+    status: open
+  - id: task-92a383ca23-a4-2
+    task_id: task-92a383ca23
+    severity: low
+    category: other
+    summary: Potential stale anchorRect in computePosition callback (theoretical,
+      not a real bug)
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 99
+    suggested_fix: ''
+    status: open
+  - id: task-92a383ca23-a4-3
+    task_id: task-92a383ca23
+    severity: low
+    category: style
+    summary: aria-modal="true" used on a div instead of native <dialog> element
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 0
+    suggested_fix: Consider using native <dialog> element for built-in backdrop and
+      inert behavior
+    status: open
+  - id: task-92a383ca23-a4-4
+    task_id: task-92a383ca23
+    severity: low
+    category: bug
+    summary: Body scroll lock restores incorrect overflow value if changed externally
+      while popover is open
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 84
+    suggested_fix: Read the current overflow value at cleanup time or use a scroll-lock
+      library
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 4
+  decision: changes_requested
+  created_at: '2026-02-17T07:02:25.607503+00:00'
+- id: rc-b1efb20dfc
+  task_id: task-c4f0f4f64a
+  attempt: 3
+  findings:
+  - id: task-c4f0f4f64a-a3-0
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: useEffect reads timer?.status directly but only lists [id] as dependency,
+      will trigger react-hooks/exhaustive-deps if that lint rule is added
+    file: src/hooks/useTimer.ts
+    line: 270
+    suggested_fix: Add a suppression comment or include timer?.status in the dependency
+      array with appropriate guard logic
+    status: open
+  - id: task-c4f0f4f64a-a3-1
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: Several tests only verify no exceptions are thrown without asserting
+      observable state changes
+    file: src/hooks/useTimer.test.tsx
+    line: 89
+    suggested_fix: Add assertions on dispatched actions or resulting state in pause/reset
+      test cases
+    status: open
+  - id: task-c4f0f4f64a-a3-2
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: style
+    summary: __resetForTesting export type is visible in production types despite
+      being conditionally undefined at runtime
+    file: src/hooks/useTimer.ts
+    line: 335
+    suggested_fix: Consider using a separate test entry point or @internal JSDoc tag
+      to hide from public API
+    status: open
+  - id: task-c4f0f4f64a-a3-3
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: Worker posts a 'now' field in tick messages that is never consumed by
+      the hook's onmessage handler
+    file: src/workers/timer.worker.ts
+    line: 23
+    suggested_fix: Remove the unused 'now' field from the worker's tick message to
+      avoid vestigial data
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 4
+  decision: changes_requested
+  created_at: '2026-02-17T07:07:51.892472+00:00'
+- id: rc-28659a649b
+  task_id: task-92a383ca23
+  attempt: 5
+  findings:
+  - id: task-92a383ca23-a5-0
+    task_id: task-92a383ca23
+    severity: low
+    category: maintainability
+    summary: Focus trap and Escape listener both fire on keydown; focus trap may redirect
+      focus before Escape handler runs
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 162
+    suggested_fix: Check for Escape key in the focus trap handler and skip focus redirection,
+      or combine both listeners into one
+    status: open
+  - id: task-92a383ca23-a5-1
+    task_id: task-92a383ca23
+    severity: low
+    category: bug
+    summary: Popover renders at (0,0) for one frame before position is computed; useEffect
+      should be useLayoutEffect
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 141
+    suggested_fix: Change useEffect to useLayoutEffect for the computePosition call
+      to eliminate the initial frame flash
+    status: open
+  - id: task-92a383ca23-a5-2
+    task_id: task-92a383ca23
+    severity: low
+    category: other
+    summary: Pressing Enter in number inputs implicitly submits the form and triggers
+      Apply
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 264
+    suggested_fix: Document this as intentional behavior or add a comment; no code
+      change needed if desired
+    status: open
+  - id: task-92a383ca23-a5-3
+    task_id: task-92a383ca23
+    severity: low
+    category: bug
+    summary: No maxLength on label input allows arbitrarily long labels that could
+      break timer layout
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 293
+    suggested_fix: Add a maxLength attribute to the label input (e.g., maxLength={30})
+    status: open
+  - id: task-92a383ca23-a5-4
+    task_id: task-92a383ca23
+    severity: low
+    category: bug
+    summary: Body scroll lock saves computed overflow instead of inline style overflow,
+      leaving stale inline style after close
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 89
+    suggested_fix: Save document.body.style.overflow (inline style) instead of getComputedStyle(document.body).overflow
+      before overriding
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 5
+  decision: changes_requested
+  created_at: '2026-02-17T07:09:29.120644+00:00'
+- id: rc-20119eba95
+  task_id: task-92a383ca23
+  attempt: 6
+  findings:
+  - id: task-92a383ca23-a6-0
+    task_id: task-92a383ca23
+    severity: low
+    category: maintainability
+    summary: 'Cross-task file modification: theme.css import added to main.tsx outside
+      SettingsModal directory'
+    file: src/main.tsx
+    line: 0
+    suggested_fix: "No fix needed \u2014 minimal and necessary change, just noting\
+      \ the scope"
+    status: open
+  - id: task-92a383ca23-a6-1
+    task_id: task-92a383ca23
+    severity: low
+    category: style
+    summary: Overlay has no background color set, providing no visual cue that a modal
+      is open
+    file: src/components/SettingsModal/SettingsModal.module.css
+    line: 1
+    suggested_fix: Intentional for popover style; optionally add a subtle semi-transparent
+      background if desired
+    status: open
+  - id: task-92a383ca23-a6-2
+    task_id: task-92a383ca23
+    severity: low
+    category: performance
+    summary: onClose in keydown effect dependency array may cause listener re-attachment
+      if consumer doesn't memoize it
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 213
+    suggested_fix: Consumer should wrap onClose in useCallback, or component could
+      use a ref to track onClose
+    status: open
+  - id: task-92a383ca23-a6-3
+    task_id: task-92a383ca23
+    severity: low
+    category: maintainability
+    summary: Focus trap includes all 9 color swatch buttons in tab order resulting
+      in 14 tab stops
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 183
+    suggested_fix: Consider arrow-key navigation for radiogroup to reduce tab stops
+    status: open
+  - id: task-92a383ca23-a6-4
+    task_id: task-92a383ca23
+    severity: low
+    category: maintainability
+    summary: Body scroll lock saves/restores document.body.style.overflow which may
+      conflict with other modals
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 94
+    suggested_fix: Use a ref-counting approach or a shared scroll-lock utility if
+      multiple modals are introduced
+    status: open
+  - id: task-92a383ca23-a6-5
+    task_id: task-92a383ca23
+    severity: low
+    category: bug
+    summary: Color selection comparison is case-sensitive but deduplication is case-insensitive,
+      causing potential mismatch
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 388
+    suggested_fix: 'Normalize both sides of the comparison to lowercase: entry.hex.toLowerCase()
+      === color.toLowerCase()'
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 6
+  decision: changes_requested
+  created_at: '2026-02-17T07:15:44.038301+00:00'
+- id: rc-9d630dacb7
+  task_id: task-c4f0f4f64a
+  attempt: 4
+  findings:
+  - id: task-c4f0f4f64a-a4-0
+    task_id: task-c4f0f4f64a
+    severity: medium
+    category: other
+    summary: 'Tick message omits `now: Date.now()` field specified in task description'
+    file: src/workers/timer.worker.ts
+    line: 29
+    suggested_fix: 'Either add `now: Date.now()` to the posted tick message to match
+      the spec, or update the spec to reflect the intentional design choice of computing
+      Date.now() on the main thread'
+    status: open
+  - id: task-c4f0f4f64a-a4-1
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: WorkerTick and WorkerCommand interfaces duplicated across worker and
+      hook files
+    file: src/workers/timer.worker.ts
+    line: 13
+    suggested_fix: Consider extracting shared interfaces to a common types file, though
+      keeping them inline is defensible given worker bundling constraints
+    status: open
+  - id: task-c4f0f4f64a-a4-2
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: __resetForTesting properly guarded with import.meta.env.MODE check
+    file: src/hooks/useTimer.ts
+    line: 354
+    suggested_fix: ''
+    status: open
+  - id: task-c4f0f4f64a-a4-3
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: Worker URL uses .ts extension which is Vite-specific and not portable
+      to other bundlers
+    file: src/hooks/useTimer.ts
+    line: 110
+    suggested_fix: Acceptable for this Vite-based project; document the bundler dependency
+      if portability becomes a concern
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 3
+  decision: changes_requested
+  created_at: '2026-02-17T07:16:00.184768+00:00'
+- id: rc-d5f31ae281
+  task_id: task-c4f0f4f64a
+  attempt: 5
+  findings:
+  - id: task-c4f0f4f64a-a5-0
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: "TICK reducer is not pure \u2014 calls Date.now() internally instead\
+      \ of receiving remaining as payload"
+    file: src/context/TimerContext.tsx
+    line: 60
+    suggested_fix: Intentional design for wall-clock accuracy; no action required
+    status: open
+  - id: task-c4f0f4f64a-a5-1
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: performance
+    summary: Worker posts tick messages even when no running timers exist (mitigated
+      by stop command within one tick)
+    file: src/workers/timer.worker.ts
+    line: 0
+    suggested_fix: "No action required \u2014 hook sends stop when activeTimerCount\
+      \ drops to 0"
+    status: open
+  - id: task-c4f0f4f64a-a5-2
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: performance
+    summary: TICK dispatched every 250ms even when remainingSeconds hasn't changed
+      (~3/4 ticks produce no visible state change)
+    file: src/hooks/useTimer.ts
+    line: 160
+    suggested_fix: "No action required \u2014 React reconciliation bails out on identical\
+      \ state"
+    status: open
+  - id: task-c4f0f4f64a-a5-3
+    task_id: task-c4f0f4f64a
+    severity: info
+    category: maintainability
+    summary: StrictMode double-mount handled correctly via trackedTimerIds deduplication
+      pattern
+    file: src/hooks/useTimer.ts
+    line: 25
+    suggested_fix: ''
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 3
+  decision: changes_requested
+  created_at: '2026-02-17T07:20:59.408960+00:00'
+- id: rc-bcbe255a35
+  task_id: task-92a383ca23
+  attempt: 7
+  findings:
+  - id: task-92a383ca23-a7-0
+    task_id: task-92a383ca23
+    severity: medium
+    category: maintainability
+    summary: "theme.css is not imported anywhere \u2014 CSS variables are dead code\
+      \ at runtime"
+    file: src/theme.css
+    line: 0
+    suggested_fix: Import ./theme.css in main.tsx or App.tsx so CSS custom properties
+      are injected into :root
+    status: open
+  - id: task-92a383ca23-a7-1
+    task_id: task-92a383ca23
+    severity: low
+    category: style
+    summary: Full-screen semi-transparent overlay is visually modal-like rather than
+      popover-like
+    file: src/components/SettingsModal/SettingsModal.module.css
+    line: 1
+    suggested_fix: Reduce overlay opacity to transparent or use mousedown outside-detection
+      without a visible overlay
+    status: open
+  - id: task-92a383ca23-a7-2
+    task_id: task-92a383ca23
+    severity: medium
+    category: maintainability
+    summary: No unit tests for SettingsModal component despite project having test
+      infrastructure
+    file: ''
+    line: 0
+    suggested_fix: Add SettingsModal.test.tsx covering popover rendering, click-outside
+      dismiss, Escape key dismiss, form validation, and dispatch correctness
+    status: open
+  - id: task-92a383ca23-a7-3
+    task_id: task-92a383ca23
+    severity: low
+    category: bug
+    summary: Initial popover position at {top:0, left:0} may flash if dimensions change
+      after mount
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 114
+    suggested_fix: Consider recalculating position when popover content dimensions
+      change, not just on anchor/resize changes
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 2
+    low: 2
+  decision: changes_requested
+  created_at: '2026-02-17T07:23:54.764138+00:00'
+- id: rc-200b28deaf
+  task_id: task-c4f0f4f64a
+  attempt: 6
+  findings:
+  - id: task-c4f0f4f64a-a6-0
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: "TICK reducer changed to accept remainingSeconds as payload instead of\
+      \ computing internally \u2014 valid refactor but modifies pre-existing file\
+      \ behavior"
+    file: src/types/timer.ts
+    line: 31
+    suggested_fix: ''
+    status: open
+  - id: task-c4f0f4f64a-a6-1
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: Duplicate-second tick suppression optimization lacks explicit test coverage
+    file: src/hooks/useTimer.ts
+    line: 176
+    suggested_fix: Add a test asserting that TICK dispatch is skipped when remainingSeconds
+      hasn't changed
+    status: open
+  - id: task-c4f0f4f64a-a6-2
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: "__resetForTesting export gated on import.meta.env.MODE \u2014 clean\
+      \ pattern, no issue"
+    file: src/hooks/useTimer.ts
+    line: 354
+    suggested_fix: ''
+    status: open
+  - id: task-c4f0f4f64a-a6-3
+    task_id: task-c4f0f4f64a
+    severity: info
+    category: style
+    summary: "Worker tick 'now' field is intentionally unused \u2014 hook calls Date.now()\
+      \ at evaluation time for accuracy"
+    file: src/hooks/useTimer.ts
+    line: 105
+    suggested_fix: ''
+    status: open
+  - id: task-c4f0f4f64a-a6-4
+    task_id: task-c4f0f4f64a
+    severity: info
+    category: style
+    summary: "timerRef.current assigned during render body rather than useEffect \u2014\
+      \ acceptable React pattern"
+    file: src/hooks/useTimer.ts
+    line: 202
+    suggested_fix: ''
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 3
+  decision: changes_requested
+  created_at: '2026-02-17T07:26:55.234309+00:00'
+- id: rc-4b150234a9
+  task_id: task-c4f0f4f64a
+  attempt: 7
+  findings:
+  - id: task-c4f0f4f64a-a7-0
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: TICK action type change modifies shared contract (backwards-incompatible
+      at type level)
+    file: src/context/TimerContext.tsx
+    line: 0
+    suggested_fix: "No action needed \u2014 change is safe given no external consumers\
+      \ exist yet"
+    status: open
+  - id: task-c4f0f4f64a-a7-1
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: style
+    summary: Worker import uses .ts extension in import path
+    file: src/hooks/useTimer.ts
+    line: 4
+    suggested_fix: Consistent with project conventions (Vite + allowImportingTsExtensions);
+      no change needed
+    status: open
+  - id: task-c4f0f4f64a-a7-2
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: bug
+    summary: evaluateRunningTimer shows '1s' when <1ms remains due to Math.ceil, but
+      this is correct UX
+    file: src/hooks/useTimer.ts
+    line: 170
+    suggested_fix: "No fix needed \u2014 timer correctly shows '1' until it truly\
+      \ finishes"
+    status: open
+  - id: task-c4f0f4f64a-a7-3
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: "No explicit test for Worker constructor path using new URL(\u2026, import.meta.url)"
+    file: src/hooks/useTimer.test.tsx
+    line: 0
+    suggested_fix: "Acceptable \u2014 jsdom cannot run real workers; real integration\
+      \ validated by Vite build"
+    status: open
+  - id: task-c4f0f4f64a-a7-4
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: Module-level singleton state is not SSR-safe
+    file: src/hooks/useTimer.ts
+    line: 0
+    suggested_fix: Not a concern for this client-side SPA project; no change needed
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 5
+  decision: changes_requested
+  created_at: '2026-02-17T07:31:14.447854+00:00'
+- id: rc-b8e9d59924
+  task_id: task-92a383ca23
+  attempt: 8
+  findings:
+  - id: task-92a383ca23-a8-0
+    task_id: task-92a383ca23
+    severity: low
+    category: maintainability
+    summary: Swatch color names derived from tea preset labels rather than semantic
+      color names, potentially confusing when timer is relabeled
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 24
+    suggested_fix: Use semantic color names (e.g., 'Dark Navy', 'Forest Green') instead
+      of preset labels for aria-labels on color swatches
+    status: open
+  - id: task-92a383ca23-a8-1
+    task_id: task-92a383ca23
+    severity: low
+    category: style
+    summary: "computePosition useCallback has empty dependency array but reads anchorRectRef\
+      \ \u2014 intentional stable-callback pattern, not a bug"
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 120
+    suggested_fix: ''
+    status: open
+  - id: task-92a383ca23-a8-2
+    task_id: task-92a383ca23
+    severity: low
+    category: maintainability
+    summary: New theme.css global import added to main.tsx for CSS custom properties
+      used by SettingsModal
+    file: src/main.tsx
+    line: 3
+    suggested_fix: ''
+    status: open
+  - id: task-92a383ca23-a8-3
+    task_id: task-92a383ca23
+    severity: low
+    category: style
+    summary: "Props accept TimerConfig rather than TimerState \u2014 correct narrowing,\
+      \ only config fields needed"
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 60
+    suggested_fix: ''
+    status: open
+  - id: task-92a383ca23-a8-4
+    task_id: task-92a383ca23
+    severity: low
+    category: style
+    summary: "Focus trap keydown listener attached to document level rather than popover\
+      \ element \u2014 intentional for global Escape handling"
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 170
+    suggested_fix: ''
+    status: open
+  - id: task-92a383ca23-a8-5
+    task_id: task-92a383ca23
+    severity: info
+    category: other
+    summary: 'Test coverage is comprehensive: 30 tests across 6 describe blocks covering
+      rendering, dismissal, validation, apply, color selection, and accessibility'
+    file: src/components/SettingsModal/SettingsModal.test.tsx
+    line: 0
+    suggested_fix: ''
+    status: open
+  - id: task-92a383ca23-a8-6
+    task_id: task-92a383ca23
+    severity: info
+    category: other
+    summary: No 'any' usage; strict TypeScript compliance with all strict flags enabled
+      and tsc --noEmit passing
+    file: ''
+    line: 0
+    suggested_fix: ''
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 5
+  decision: changes_requested
+  created_at: '2026-02-17T07:33:05.543223+00:00'
+- id: rc-d6d948e47a
+  task_id: task-92a383ca23
+  attempt: 9
+  findings:
+  - id: task-92a383ca23-a9-0
+    task_id: task-92a383ca23
+    severity: low
+    category: style
+    summary: "ESLint does not lint CSS files \u2014 no matching configuration supplied\
+      \ for theme.css"
+    file: src/theme.css
+    line: 0
+    suggested_fix: Add a CSS linting plugin (e.g., stylelint) if CSS linting is desired
+    status: open
+  - id: task-92a383ca23-a9-1
+    task_id: task-92a383ca23
+    severity: low
+    category: style
+    summary: theme.css imported as global side effect in main.tsx
+    file: src/main.tsx
+    line: 0
+    suggested_fix: "No action needed \u2014 correct pattern for global theme tokens\
+      \ with graceful fallbacks in CSS modules"
+    status: open
+  - id: task-92a383ca23-a9-2
+    task_id: task-92a383ca23
+    severity: low
+    category: maintainability
+    summary: Focus trap uses document-level keydown listener instead of scoping to
+      popover element
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 188
+    suggested_fix: Acceptable for single-popover design; scope listener to popover
+      element if multiple concurrent popovers are ever needed
+    status: open
+  - id: task-92a383ca23-a9-3
+    task_id: task-92a383ca23
+    severity: low
+    category: maintainability
+    summary: computePosition useCallback has empty dependency array, relies on refs
+      for correctness
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 138
+    suggested_fix: "No action needed \u2014 refs are stable and useLayoutEffect triggers\
+      \ recomputation on anchorRect changes"
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 4
+  decision: changes_requested
+  created_at: '2026-02-17T07:36:53.761641+00:00'
+- id: rc-7d118c4524
+  task_id: task-c4f0f4f64a
+  attempt: 8
+  findings:
+  - id: task-c4f0f4f64a-a8-0
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: TICK action type contract changed to include remainingSeconds, modifying
+      shared interface
+    file: src/types/timer.ts
+    line: 31
+    suggested_fix: Change is justified and all consumers are updated; no action needed
+    status: open
+  - id: task-c4f0f4f64a-a8-1
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: __resetForTesting export uses import.meta.env.MODE guard with conditional
+      type
+    file: src/hooks/useTimer.ts
+    line: 359
+    suggested_fix: Current implementation is correct for Vite tree-shaking; no action
+      needed
+    status: open
+  - id: task-c4f0f4f64a-a8-2
+    task_id: task-c4f0f4f64a
+    severity: low
+    category: maintainability
+    summary: Worker posts 'now' field in tick message but hook ignores it in favor
+      of main-thread Date.now()
+    file: src/hooks/useTimer.ts
+    line: 110
+    suggested_fix: Behavior is intentionally correct; consider documenting why the
+      field is unused or removing it from the worker message
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 3
+  decision: changes_requested
+  created_at: '2026-02-17T07:36:57.154793+00:00'
+- id: rc-b474f0e532
+  task_id: task-92a383ca23
+  attempt: 10
+  findings:
+  - id: task-92a383ca23-a10-0
+    task_id: task-92a383ca23
+    severity: medium
+    category: maintainability
+    summary: theme.css and main.tsx modification are outside the scope of this task's
+      files and may conflict with other tasks
+    file: src/main.tsx
+    line: 0
+    suggested_fix: Coordinate with other tasks to ensure theme.css import and global
+      CSS variables don't conflict or duplicate work
+    status: open
+  - id: task-92a383ca23-a10-1
+    task_id: task-92a383ca23
+    severity: low
+    category: style
+    summary: useEffect keydown handler uses empty deps array, intentionally correct
+      due to stable refs but could confuse future readers
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 191
+    suggested_fix: ''
+    status: open
+  - id: task-92a383ca23-a10-2
+    task_id: task-92a383ca23
+    severity: low
+    category: style
+    summary: computePosition useCallback uses empty deps array, correct due to stable
+      refs
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 140
+    suggested_fix: ''
+    status: open
+  - id: task-92a383ca23-a10-3
+    task_id: task-92a383ca23
+    severity: low
+    category: maintainability
+    summary: Focus-trap query selector assumes static form structure; works correctly
+      but may need updating if dynamic elements are added
+    file: src/components/SettingsModal/SettingsModal.tsx
+    line: 204
+    suggested_fix: ''
+    status: open
+  - id: task-92a383ca23-a10-4
+    task_id: task-92a383ca23
+    severity: low
+    category: style
+    summary: No animation/transition on popover appear/dismiss
+    file: src/components/SettingsModal/SettingsModal.module.css
+    line: 0
+    suggested_fix: ''
+    status: open
+  - id: task-92a383ca23-a10-5
+    task_id: task-92a383ca23
+    severity: low
+    category: style
+    summary: theme.css introduces global CSS variables via :root, mitigated by fallback
+      values in module CSS
+    file: src/theme.css
+    line: 0
+    suggested_fix: ''
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 5
+  decision: changes_requested
+  created_at: '2026-02-17T07:41:17.368728+00:00'
+- id: rc-12e01f5e36
+  task_id: task-c4f0f4f64a
+  attempt: 9
+  findings: []
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 0
+  decision: approved
+  created_at: '2026-02-17T07:41:44.627374+00:00'
+- id: rc-31f4ede0bf
+  task_id: task-0d60792d23
+  attempt: 1
+  findings:
+  - id: task-0d60792d23-a1-0
+    task_id: task-0d60792d23
+    severity: medium
+    category: maintainability
+    summary: Test 'releases wake lock when all timers stop running' has no assertion
+      after rerender; the as-never cast bypasses types and rerender does not remount
+      the wrapper
+    file: src/hooks/useWakeLock.test.tsx
+    line: 104
+    suggested_fix: "Rewrite the test to use a controllable context provider or mock\
+      \ useTimerContext to simulate the running\u2192idle transition, then assert\
+      \ that release() was called"
+    status: open
+  - id: task-0d60792d23-a1-1
+    task_id: task-0d60792d23
+    severity: low
+    category: maintainability
+    summary: makeSentinel mock's .released property captures initial value instead
+      of using a getter, making it semantically misleading
+    file: src/hooks/useWakeLock.test.tsx
+    line: 28
+    suggested_fix: Use a getter (get released() { return released; }) instead of a
+      static property assignment
+    status: open
+  - id: task-0d60792d23-a1-2
+    task_id: task-0d60792d23
+    severity: low
+    category: bug
+    summary: Async acquire/release in useEffect without cancellation could theoretically
+      leave a dangling wake lock on rapid state transitions
+    file: src/hooks/useWakeLock.ts
+    line: 32
+    suggested_fix: Add an isCancelled flag in the effect to skip storing the sentinel
+      if cleanup has already run
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 2
+  decision: changes_requested
+  created_at: '2026-02-17T14:58:36.175676+00:00'
+- id: rc-870bf946c5
+  task_id: task-ec4e4fd00f
+  attempt: 1
+  findings:
+  - id: task-ec4e4fd00f-a1-0
+    task_id: task-ec4e4fd00f
+    severity: medium
+    category: bug
+    summary: Missing cleanup of click disambiguation timer on unmount may fire stale
+      dispatch
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 81
+    suggested_fix: Add a useEffect cleanup that clears clickTimerRef.current on unmount
+    status: open
+  - id: task-ec4e4fd00f-a1-1
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: performance
+    summary: useTimerAnimation runs rAF loop continuously even when timer is idle/paused/finished
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 68
+    suggested_fix: ''
+    status: open
+  - id: task-ec4e4fd00f-a1-2
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: maintainability
+    summary: statusClass switch lacks a default case for future-proofing
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 28
+    suggested_fix: ''
+    status: open
+  - id: task-ec4e4fd00f-a1-3
+    task_id: task-ec4e4fd00f
+    severity: medium
+    category: other
+    summary: No keyboard interaction support despite role="button" and tabIndex={0}
+      violating WAI-ARIA contract
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 140
+    suggested_fix: Add onKeyDown handler that calls handlePress() on Enter/Space
+    status: open
+  - id: task-ec4e4fd00f-a1-4
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: style
+    summary: Hover state only defined for idle status; other states have no hover
+      effect
+    file: src/components/TimerCell/TimerCell.module.css
+    line: 53
+    suggested_fix: ''
+    status: open
+  - id: task-ec4e4fd00f-a1-5
+    task_id: task-ec4e4fd00f
+    severity: info
+    category: other
+    summary: 'Good use of touch-action: manipulation to prevent 300ms tap delay on
+      mobile'
+    file: src/components/TimerCell/TimerCell.module.css
+    line: 9
+    suggested_fix: ''
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 2
+    low: 3
+  decision: changes_requested
+  created_at: '2026-02-17T15:00:43.290102+00:00'
+- id: rc-8a8a344600
+  task_id: task-0d60792d23
+  attempt: 2
+  findings:
+  - id: task-0d60792d23-a2-0
+    task_id: task-0d60792d23
+    severity: low
+    category: maintainability
+    summary: "releaseWakeLock isCancelled check is dead code \u2014 parameter is passed\
+      \ but never meaningfully influences behavior"
+    file: src/hooks/useWakeLock.ts
+    line: 129
+    suggested_fix: Remove the isCancelled parameter from releaseWakeLock or remove
+      the dead check after sentinel.release()
+    status: open
+  - id: task-0d60792d23-a2-1
+    task_id: task-0d60792d23
+    severity: low
+    category: other
+    summary: "No explicit test for paused timer status path \u2014 covered implicitly\
+      \ but not validated directly"
+    file: src/hooks/useWakeLock.test.tsx
+    line: 0
+    suggested_fix: Add a test case that transitions a timer to paused status and verifies
+      wake lock is released
+    status: open
+  - id: task-0d60792d23-a2-2
+    task_id: task-0d60792d23
+    severity: low
+    category: maintainability
+    summary: Visibility change handler passes () => false as isCancelled instead of
+      using the cancellation pattern from the main effect
+    file: src/hooks/useWakeLock.ts
+    line: 63
+    suggested_fix: Document why the no-op cancellation is acceptable here, or align
+      with the main effect's cancellation pattern
+    status: open
+  - id: task-0d60792d23-a2-3
+    task_id: task-0d60792d23
+    severity: low
+    category: other
+    summary: No test for rapid start/stop race condition despite cancelled flag pattern
+      being implemented
+    file: src/hooks/useWakeLock.test.tsx
+    line: 0
+    suggested_fix: Add a test that rapidly toggles running/idle and verifies no dangling
+      wake lock acquire occurs
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 4
+  decision: changes_requested
+  created_at: '2026-02-17T15:04:10.639274+00:00'
+- id: rc-385c1b8ca2
+  task_id: task-ec4e4fd00f
+  attempt: 2
+  findings:
+  - id: task-ec4e4fd00f-a2-0
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: other
+    summary: "Single click on finished timer dispatches START instead of RESET \u2014\
+      \ spec ambiguity"
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 105
+    suggested_fix: No change needed unless spec clarifies that finished timers require
+      double-click (RESET) before starting.
+    status: open
+  - id: task-ec4e4fd00f-a2-1
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: maintainability
+    summary: timers.find() silently degrades to fallback values when timer ID doesn't
+      exist
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 63
+    suggested_fix: Consider adding a dev-mode console.warn when timer lookup returns
+      undefined to help catch integration bugs.
+    status: open
+  - id: task-ec4e4fd00f-a2-2
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: other
+    summary: "Click handling routed through useLongPress.onPress rather than native\
+      \ onClick \u2014 correct architecture but worth noting"
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 164
+    suggested_fix: ''
+    status: open
+  - id: task-ec4e4fd00f-a2-3
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: other
+    summary: Keyboard double-tap triggers reset which may be unexpected for screen
+      reader users
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 138
+    suggested_fix: Consider adding aria-description to document the double-tap interaction
+      model.
+    status: open
+  - id: task-ec4e4fd00f-a2-4
+    task_id: task-ec4e4fd00f
+    severity: medium
+    category: other
+    summary: No :focus-visible or :focus styles for keyboard focus indicator on .cell
+    file: src/components/TimerCell/TimerCell.module.css
+    line: 0
+    suggested_fix: 'Add :focus-visible style to .cell, e.g., outline: 2px solid var(--focus-color,
+      #4da6ff); outline-offset: 2px;'
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 4
+  decision: changes_requested
+  created_at: '2026-02-17T15:07:52.034204+00:00'
+- id: rc-568f70b21f
+  task_id: task-0d60792d23
+  attempt: 3
+  findings:
+  - id: task-0d60792d23-a3-0
+    task_id: task-0d60792d23
+    severity: medium
+    category: maintainability
+    summary: App.tsx restructuring adds a second TimerProvider instance and may cause
+      merge conflicts with other tasks modifying App.tsx
+    file: src/App.tsx
+    line: 0
+    suggested_fix: Coordinate with other tasks that modify App.tsx to ensure a single
+      TimerProvider instance and resolve merge conflicts
+    status: open
+  - id: task-0d60792d23-a3-1
+    task_id: task-0d60792d23
+    severity: low
+    category: other
+    summary: Cancelled-acquire cleanup releases sentinel but doesn't update sentinelRef
+      (verified correct behavior, informational only)
+    file: src/hooks/useWakeLock.ts
+    line: 97
+    suggested_fix: ''
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 1
+  decision: changes_requested
+  created_at: '2026-02-17T15:08:38.393095+00:00'
+- id: rc-defdec044d
+  task_id: task-0d60792d23
+  attempt: 4
+  findings:
+  - id: task-0d60792d23-a4-0
+    task_id: task-0d60792d23
+    severity: medium
+    category: other
+    summary: useWakeLock hook is defined and tested but never imported or called anywhere
+      in the application component tree
+    file: src/App.tsx
+    line: 0
+    suggested_fix: Call useWakeLock() from a component rendered inside <TimerProvider>,
+      e.g. App.tsx, once the app shell is assembled
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 0
+  decision: changes_requested
+  created_at: '2026-02-17T15:13:59.194753+00:00'
+- id: rc-b5c5883c7b
+  task_id: task-ec4e4fd00f
+  attempt: 3
+  findings:
+  - id: task-ec4e4fd00f-a3-0
+    task_id: task-ec4e4fd00f
+    severity: medium
+    category: other
+    summary: No prefers-reduced-motion media query for pulse and flash CSS animations,
+      creating an accessibility gap per WCAG 2.1 SC 2.3.3
+    file: src/components/TimerCell/TimerCell.module.css
+    line: 74
+    suggested_fix: 'Add @media (prefers-reduced-motion: reduce) { .paused, .finished
+      { animation: none; } } to disable animations for users who prefer reduced motion'
+    status: open
+  - id: task-ec4e4fd00f-a3-1
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: other
+    summary: Single-click on finished state dispatches RESET instead of START, which
+      is undocumented in spec but is a reasonable UX choice
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 149
+    suggested_fix: ''
+    status: open
+  - id: task-ec4e4fd00f-a3-2
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: other
+    summary: "Click events routed through useLongPress.onPress instead of native onClick\
+      \ to avoid duplicate firing \u2014 correct design decision"
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 167
+    suggested_fix: ''
+    status: open
+  - id: task-ec4e4fd00f-a3-3
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: bug
+    summary: onPointerCancel not handled by useLongPress spread, which could leave
+      internal state stale on browser scroll or system interruption
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 227
+    suggested_fix: Address in the useLongPress hook by adding onPointerCancel handler
+      that resets internal pressed state
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 3
+  decision: changes_requested
+  created_at: '2026-02-17T15:14:55.851651+00:00'
+- id: rc-01e5146fe7
+  task_id: task-0d60792d23
+  attempt: 5
+  findings: []
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 0
+  decision: approved
+  created_at: '2026-02-17T15:18:31.517529+00:00'
+- id: rc-bfc2d1b3e8
+  task_id: task-ec4e4fd00f
+  attempt: 4
+  findings:
+  - id: task-ec4e4fd00f-a4-0
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: maintainability
+    summary: pointercancel handler could be consolidated into useLongPress hook instead
+      of being separate
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 221
+    suggested_fix: Consider extending useLongPress to accept an onPointerCancel callback
+      to consolidate cancellation logic
+    status: open
+  - id: task-ec4e4fd00f-a4-1
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: other
+    summary: Single click on finished state triggers reset() which is undocumented
+      in task spec
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 149
+    suggested_fix: "Verify with spec owner that finished\u2192reset on single click\
+      \ is acceptable; it is documented in JSDoc"
+    status: open
+  - id: task-ec4e4fd00f-a4-2
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: other
+    summary: prefers-reduced-motion media query does not cover running state animation
+      (JS-driven, not CSS)
+    file: src/components/TimerCell/TimerCell.module.css
+    line: 116
+    suggested_fix: "No change needed \u2014 rAF-based progress is functional, not\
+      \ decorative"
+    status: open
+  - id: task-ec4e4fd00f-a4-3
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: maintainability
+    summary: Keyboard Enter/Space bypass double-click disambiguation with no keyboard-accessible
+      reset alternative
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 191
+    suggested_fix: Document that keyboard reset is available via settings modal; consider
+      adding a keyboard shortcut for reset
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 4
+  decision: changes_requested
+  created_at: '2026-02-17T15:20:57.940769+00:00'
+- id: rc-fa9600fa5a
+  task_id: task-ec4e4fd00f
+  attempt: 5
+  findings:
+  - id: task-ec4e4fd00f-a5-0
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: maintainability
+    summary: originalPointerCancel captured by reference from useLongPress is fragile
+      if hook memoization changes
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 271
+    suggested_fix: Consider using a ref to always capture the latest onPointerCancel
+      handler from useLongPress
+    status: open
+  - id: task-ec4e4fd00f-a5-1
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: bug
+    summary: reducedMotionRef.current read during render won't trigger re-render on
+      preference change; stale until next tick
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 152
+    suggested_fix: Use useState with a matchMedia listener to trigger re-render when
+      reduced-motion preference changes
+    status: open
+  - id: task-ec4e4fd00f-a5-2
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: maintainability
+    summary: useLongPress modification adds onPointerCancel to LongPressHandlers interface,
+      could break consumers that manually destructure
+    file: src/hooks/useLongPress.ts
+    line: 0
+    suggested_fix: Make onPointerCancel optional in LongPressHandlers interface for
+      backwards compatibility
+    status: open
+  - id: task-ec4e4fd00f-a5-3
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: maintainability
+    summary: "Split into TimerCell (guard) + TimerCellInner (hooks) to avoid rules-of-hooks\
+      \ violation \u2014 correct standard pattern"
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 79
+    suggested_fix: ''
+    status: open
+  - id: task-ec4e4fd00f-a5-4
+    task_id: task-ec4e4fd00f
+    severity: medium
+    category: bug
+    summary: Finished-state single click dispatches RESET instead of START, deviating
+      from spec which only defines start/pause for single click
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 191
+    suggested_fix: Either update the spec to document finished-state reset on single
+      click, or remove the extra case and rely on double-click for reset
+    status: open
+  - id: task-ec4e4fd00f-a5-5
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: other
+    summary: Keyboard accessibility additions (Enter/Space/Escape, role=button, tabIndex,
+      aria-label) are beneficial but not in spec
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 233
+    suggested_fix: ''
+    status: open
+  - id: task-ec4e4fd00f-a5-6
+    task_id: task-ec4e4fd00f
+    severity: medium
+    category: maintainability
+    summary: No test file for TimerCell despite project pattern of co-located tests
+      and complex interaction logic
+    file: ''
+    line: 0
+    suggested_fix: Add TimerCell.test.tsx with tests for click disambiguation, long-press
+      integration, keyboard handlers, and visual states
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 2
+    low: 5
+  decision: changes_requested
+  created_at: '2026-02-17T15:28:49.157346+00:00'
+- id: rc-99881411b0
+  task_id: task-ec4e4fd00f
+  attempt: 6
+  findings:
+  - id: task-ec4e4fd00f-a6-0
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: maintainability
+    summary: Modification to useLongPress.ts adds onPointerCancel handler (backwards-compatible,
+      additive change)
+    file: src/hooks/useLongPress.ts
+    line: 0
+    suggested_fix: ''
+    status: open
+  - id: task-ec4e4fd00f-a6-1
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: other
+    summary: Single click on 'finished' timer dispatches RESET instead of START, deviating
+      from literal spec (justified UX improvement, well-documented)
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 204
+    suggested_fix: ''
+    status: open
+  - id: task-ec4e4fd00f-a6-2
+    task_id: task-ec4e4fd00f
+    severity: medium
+    category: maintainability
+    summary: No test coverage for click/double-click disambiguation, keyboard interactions
+      (Enter/Space/Escape), or long-press opening settings
+    file: src/components/TimerCell/TimerCell.test.tsx
+    line: 0
+    suggested_fix: 'Add interaction tests covering: single click dispatching START/PAUSE
+      via 250ms delay, double click dispatching RESET, keyboard Enter/Space triggering
+      single-click action, keyboard Escape triggering reset, and long-press opening
+      settings'
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 2
+  decision: changes_requested
+  created_at: '2026-02-17T15:37:11.927555+00:00'
+- id: rc-c7a1a7bbd0
+  task_id: task-ec4e4fd00f
+  attempt: 7
+  findings:
+  - id: task-ec4e4fd00f-a7-0
+    task_id: task-ec4e4fd00f
+    severity: medium
+    category: maintainability
+    summary: Modification of out-of-scope file useLongPress.ts owned by another task
+      (adds onPointerCancel handler)
+    file: src/hooks/useLongPress.ts
+    line: 0
+    suggested_fix: Consider coordinating this change with the owning task or splitting
+      it into a separate PR
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 0
+  decision: changes_requested
+  created_at: '2026-02-17T15:44:51.401466+00:00'
+- id: rc-a529cde057
+  task_id: task-ec4e4fd00f
+  attempt: 8
+  findings:
+  - id: task-ec4e4fd00f-a8-0
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: maintainability
+    summary: onPointerCancel handler on div may override useLongPress handler if hook
+      ever adds its own onPointerCancel
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 306
+    suggested_fix: Merge event handlers from useLongPress spread props instead of
+      adding a separate onPointerCancel
+    status: open
+  - id: task-ec4e4fd00f-a8-1
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: style
+    summary: usePrefersReducedMotion hook defined inline in component file instead
+      of shared hooks directory
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 60
+    suggested_fix: Extract to src/hooks/usePrefersReducedMotion.ts for reuse across
+      components
+    status: open
+  - id: task-ec4e4fd00f-a8-2
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: maintainability
+    summary: Exhaustive switch default returns never-typed value instead of throwing
+      for runtime safety
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 45
+    suggested_fix: 'Replace return with throw new Error(`Unexpected status: ${status}`)
+      for defensive runtime check'
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 3
+  decision: changes_requested
+  created_at: '2026-02-17T15:52:01.715051+00:00'
+- id: rc-3169cd4a48
+  task_id: task-ec4e4fd00f
+  attempt: 9
+  findings:
+  - id: task-ec4e4fd00f-a9-0
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: other
+    summary: "Single click on finished timer dispatches RESET instead of START \u2014\
+      \ pragmatic UX deviation from spec"
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 179
+    suggested_fix: Document this deviation in acceptance criteria or confirm with
+      stakeholders that RESET is the desired behavior for finished timers
+    status: open
+  - id: task-ec4e4fd00f-a9-1
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: maintainability
+    summary: No test coverage for onPointerCancel handler
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 259
+    suggested_fix: Add a unit test that fires pointercancel and verifies the click
+      disambiguation timer is cleared
+    status: open
+  - id: task-ec4e4fd00f-a9-2
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: maintainability
+    summary: No test verifying the prefers-reduced-motion JS path where shouldAnimate
+      is false and static progress is used
+    file: src/components/TimerCell/TimerCell.test.tsx
+    line: 62
+    suggested_fix: 'Add a test that stubs matchMedia to return matches: true for prefers-reduced-motion
+      and verify static progress fallback is used'
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 3
+  decision: changes_requested
+  created_at: '2026-02-17T15:58:04.589695+00:00'
+- id: rc-debe7e7517
+  task_id: task-ec4e4fd00f
+  attempt: 10
+  findings:
+  - id: task-ec4e4fd00f-a10-0
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: other
+    summary: Single-click on finished timer dispatches RESET instead of START, deviating
+      from spec literal reading (but pragmatically correct)
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 178
+    suggested_fix: "No fix needed \u2014 behavior is intentional and well-documented\
+      \ in JSDoc"
+    status: open
+  - id: task-ec4e4fd00f-a10-1
+    task_id: task-ec4e4fd00f
+    severity: low
+    category: maintainability
+    summary: onPointerCancel handler set separately after spreading longPressHandlers
+      could be overridden if useLongPress ever adds onPointerCancel
+    file: src/components/TimerCell/TimerCell.tsx
+    line: 282
+    suggested_fix: Merge handlers explicitly or add a comment/test to catch future
+      collisions
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 2
+  decision: changes_requested
+  created_at: '2026-02-17T16:02:55.355354+00:00'
+- id: rc-b4645c740c
+  task_id: task-fbf5c8ade3
+  attempt: 1
+  findings:
+  - id: task-fbf5c8ade3-a1-0
+    task_id: task-fbf5c8ade3
+    severity: medium
+    category: maintainability
+    summary: No unit tests for TimerGrid or TimerCell components
+    file: ''
+    line: 0
+    suggested_fix: Add test files for TimerGrid and TimerCell covering context consumption
+      and cell rendering
+    status: open
+  - id: task-fbf5c8ade3-a1-1
+    task_id: task-fbf5c8ade3
+    severity: low
+    category: style
+    summary: App component missing JSDoc on default export, inconsistent with GlobalEffects
+      which has JSDoc
+    file: src/App.tsx
+    line: 11
+    suggested_fix: Add JSDoc comment to the App function default export
+    status: open
+  - id: task-fbf5c8ade3-a1-2
+    task_id: task-fbf5c8ade3
+    severity: low
+    category: bug
+    summary: CSS .cell class lacks overflow:hidden which could cause child content
+      to overflow the square cell boundary
+    file: src/components/TimerGrid/TimerGrid.module.css
+    line: 10
+    suggested_fix: 'Add overflow: hidden to the .cell class'
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 1
+    low: 2
+  decision: changes_requested
+  created_at: '2026-02-17T16:36:35.650476+00:00'
+- id: rc-dbd78aef5a
+  task_id: task-fbf5c8ade3
+  attempt: 2
+  findings: []
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 0
+  decision: approved
+  created_at: '2026-02-17T16:41:42.891871+00:00'
+- id: rc-d87e5ccae3
+  task_id: task-a8ba15430e
+  attempt: 1
+  findings:
+  - id: task-a8ba15430e-a1-0
+    task_id: task-a8ba15430e
+    severity: medium
+    category: bug
+    summary: useTimerAlert skips alert for timers that expired during background and
+      were reconciled before mount (full page reload after background expiry)
+    file: src/hooks/useTimerAlert.ts
+    line: 34
+    suggested_fix: On initial mount, detect timers that were reconciled to 'finished'
+      from 'running' (e.g., via a flag set by reconcileTimer) and fire the alert for
+      those, while still suppressing sounds for timers that were already finished
+      before the reload.
+    status: open
+  - id: task-a8ba15430e-a1-1
+    task_id: task-a8ba15430e
+    severity: medium
+    category: bug
+    summary: Visibility change handler closes over stale timers array, missing transitions
+      during cold resume when no re-render fires
+    file: src/hooks/useTimerAlert.ts
+    line: 64
+    suggested_fix: Use a ref to hold the latest timers value and read from the ref
+      inside the visibilitychange handler instead of relying on the closed-over timers
+      array.
+    status: open
+  - id: task-a8ba15430e-a1-2
+    task_id: task-a8ba15430e
+    severity: low
+    category: maintainability
+    summary: __resetAudioForTesting exported from production module (relies on tree-shaking)
+    file: src/utils/alertSound.ts
+    line: 97
+    suggested_fix: Consider gating the export behind an import.meta.env check or moving
+      it to a test-only module to avoid relying on tree-shaking.
+    status: open
+  - id: task-a8ba15430e-a1-3
+    task_id: task-a8ba15430e
+    severity: low
+    category: maintainability
+    summary: glowPulse CSS animation depends on implicit inline style={{ color }}
+      set by TimerRing component
+    file: src/components/TimerRing/TimerRing.module.css
+    line: 36
+    suggested_fix: Add a comment in the CSS near the currentColor usage explaining
+      the dependency on the inline color style set by TimerRing.tsx.
+    status: open
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 2
+    low: 2
+  decision: changes_requested
+  created_at: '2026-02-17T16:41:59.237737+00:00'
+- id: rc-455f207be0
+  task_id: task-a8ba15430e
+  attempt: 2
+  findings: []
+  open_counts:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 0
+  decision: approved
+  created_at: '2026-02-17T16:49:21.035852+00:00'

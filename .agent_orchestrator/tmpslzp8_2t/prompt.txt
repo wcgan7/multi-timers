@@ -1,0 +1,123 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+All tests pass. Now I have a complete picture. Here is my review.
+
+---
+
+## Review: Timer Cell Component (TimerCell)
+
+### Files Under Review
+- `src/components/TimerCell/TimerCell.tsx` (new, 325 lines)
+- `src/components/TimerCell/TimerCell.module.css` (new, 137 lines)
+- `src/components/TimerCell/TimerCell.test.tsx` (new, 240 lines)
+- `src/components/TimerCell/index.ts` (new, 2 lines)
+- `src/hooks/useLongPress.ts` (modified — added `onPointerCancel`)
+
+---
+
+### Acceptance Criteria Evaluation
+
+#### 1. Composes TimerRing + centered label text + digital mm:ss countdown
+**PASS** — `TimerCellInner` renders `<TimerRing>` inside `.ringWrapper`, a `<span className={styles.label}>` absolutely positioned over the ring, and a `<span className={styles.countdown}>` below. The countdown uses `formatTime(remainingSeconds)` which returns `mm:ss`. Tests confirm rendering at lines 72–82, 215–226, 228–239.
+
+#### 2. Single click → START (idle/paused) or PAUSE (running)
+**PASS** — `handleSingleClick` (line 204–213) dispatches `start()` for idle/paused and `pause()` for running. The `handlePress` callback (line 228–241) implements the 250ms disambiguation delay before executing single click.
+
+#### 3. Double click → RESET (restore to full duration)
+**PASS** — `handleDoubleClick` (line 215–217) calls `reset()`. The disambiguation in `handlePress` detects a second click within the delay window and calls `handleDoubleClick()` (line 232–234).
+
+#### 4. Right-click → preventDefault, open SettingsModal
+**PASS** — `handleContextMenu` (line 268–273) calls `e.preventDefault()` and `openSettings()`. Test at line 193–213 confirms both `preventDefault` is called and `onOpenSettings` receives the timer id.
+
+#### 5. Long-press (mobile) → open SettingsModal via useLongPress
+**PASS** — `useLongPress({ onLongPress: openSettings, onPress: handlePress })` at line 278–281, handlers are spread onto the div at line 312.
+
+#### 6. Click vs double-click disambiguation (~250ms delay)
+**PASS** — `CLICK_DELAY_MS = 250` constant at line 20. `handlePress` starts a `setTimeout` on first click, clears it and calls double-click handler on second click within the window (lines 228–241). Cleanup on unmount at lines 187–193.
+
+#### 7. Visual states: idle (dimmed), running (animated drain), paused (pulsing), finished (flash/glow)
+**PASS** — 
+- **Idle**: `.idle { opacity: 0.55 }` (CSS line 56–58)
+- **Running**: `.running { opacity: 1 }` (CSS line 65–67), ring drains via `useTimerAnimation` (TSX lines 167–170)
+- **Paused**: `.paused { animation: pulse 1.5s ease-in-out infinite }` (CSS line 74–76, keyframes 83–91)
+- **Finished**: `.finished { animation: flash 0.8s ease-in-out infinite alternate }` (CSS line 94–96, keyframes 104–113)
+- Tests verify class application at lines 126–191.
+
+#### 8. Uses useTimerContext for state and useTimer for control
+**PASS** — `useTimerContext()` at line 109 to get `timers`, `useTimer(id)` at line 158 to get `{ start, pause, reset }`.
+
+#### 9. TypeScript strict — no `any`, JSDoc on exports
+**PASS** — `tsc --noEmit` passes with zero errors. No `any` used anywhere. JSDoc present on: `TimerCellProps` (line 23), `TimerCell` (line 82–107), `statusClass` (line 31–35), `usePrefersReducedMotion` (line 56–60). Internal types have doc comments. `CLICK_DELAY_MS` has JSDoc (line 19).
+
+#### 10. ESLint passes
+**PASS** — No errors or warnings from ESLint on `.tsx` and `.ts` files. The CSS file warning is benign (no ESLint CSS config).
+
+#### 11. Tests pass
+**PASS** — All 11 tests pass.
+
+---
+
+### Findings
+
+#### **Finding 1: Modification to useLongPress.ts adds onPointerCancel**
+**Severity: low**
+
+The diff adds an `onPointerCancel` handler and exports it as part of `LongPressHandlers`. This is a backwards-compatible, additive change — existing consumers that spread the handlers will gain the new event binding automatically, and those not spreading won't break. The change is well-motivated: the component needs to wrap `onPointerCancel` to also clear click disambiguation state. All 10 `useLongPress` tests still pass. This is a reasonable cross-cutting change.
+
+#### **Finding 2: Single click on "finished" timer dispatches RESET instead of START**
+**Severity: low**
+
+The spec says "Single click → dispatch START (if idle/paused) or PAUSE (if running)". The implementation adds a third branch: when `status === 'finished'`, single click dispatches `reset()` instead. This is explicitly documented in the JSDoc (lines 196–202, 88–91) as a pragmatic UX deviation — starting a timer at 0 remaining seconds would immediately finish again. This is a reasonable design decision and well-documented, but it technically deviates from the literal spec. Noting for completeness; the deviation improves UX and is clearly justified.
+
+#### **Finding 3: No test coverage for click/double-click disambiguation or keyboard interactions**
+**Severity: medium**
+
+The test suite covers rendering, CSS class assignment, accessibility attributes, and right-click. However, it does not test:
+- Single click dispatching START/PAUSE (via pointer events + 250ms delay)
+- Double click dispatching RESET
+- Keyboard Enter/Space triggering single-click action
+- Keyboard Escape triggering reset
+- Long-press opening settings
+
+The interaction logic is the core behavioral contract of this component. While the logic is correct by code inspection, the absence of interaction tests means regressions in click disambiguation or keyboard handling won't be caught. The complexity of the pointer-event-based click routing through `useLongPress.onPress` makes this particularly important to test.
+
+#### **Finding 4: `prefers-reduced-motion` respected for both CSS and JS animations**
+**Severity: N/A (positive finding)**
+
+The implementation correctly respects `prefers-reduced-motion` at both the CSS level (media query disabling animations, CSS lines 125–136) and the JS level (`usePrefersReducedMotion` hook bypasses `useTimerAnimation` rAF loop, TSX lines 61–80, 165–179). This is good WCAG 2.1 compliance.
+
+#### **Finding 5: Barrel export is correct and minimal**
+**Severity: N/A (positive finding)**
+
+`index.ts` exports both the component and its props type, which is the expected pattern.
+
+---
+
+### Summary
+
+| Criterion | Status |
+|---|---|
+| Composes TimerRing + label + countdown | PASS |
+| Single click → START/PAUSE | PASS |
+| Double click → RESET | PASS |
+| Right-click → preventDefault + settings | PASS |
+| Long-press → settings via useLongPress | PASS |
+| Click/double-click disambiguation ~250ms | PASS |
+| Visual states (idle/running/paused/finished) | PASS |
+| Uses useTimerContext + useTimer | PASS |
+| TypeScript strict, no `any`, JSDoc | PASS |
+| ESLint clean | PASS |
+| Tests pass | PASS |
+
+**Overall**: The implementation is solid, well-structured, and meets all acceptance criteria. The code quality is high — the split into outer guard + inner hook-bearing component is clean, the click disambiguation logic is correct, accessibility is well-handled (role=button, tabIndex, aria-label, keyboard handlers, focus-visible, reduced-motion). The one **medium** finding is the lack of interaction test coverage for click/double-click disambiguation and keyboard handling.
+---

@@ -1,0 +1,93 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+The file is untracked (new). Now I have all the information I need to conduct the review. Let me compile the findings.
+
+---
+
+## Review: `src/context/TimerContext.tsx` — Timer State Management with Context + Reducer
+
+### Acceptance Criteria Evaluation
+
+#### (1) `timerReducer` function handling all `TimerAction` cases
+
+| Action | Verdict | Evidence |
+|---|---|---|
+| **START** | **PASS** | Line 103-108: Sets `status: 'running'`, computes `endTimestamp: Date.now() + timer.remainingSeconds * 1000`. Matches spec. |
+| **PAUSE** | **PASS** | Line 110-122: Sets `status: 'paused'`, computes `remainingSeconds` from `endTimestamp - Date.now()` when endTimestamp exists, clears `endTimestamp` to `null`. Matches spec. |
+| **RESET** | **PASS** | Line 124-130: Restores `remainingSeconds` to `durationSeconds`, sets `status: 'idle'`, clears `endTimestamp`. Matches spec. |
+| **TICK** | **PASS** | Line 132-142: Updates `remainingSeconds` by recomputing from `endTimestamp - Date.now()`. Matches spec. |
+| **FINISH** | **PASS** | Line 144-150: Sets `status: 'finished'`, `remainingSeconds: 0`, `endTimestamp: null`. Matches spec. |
+| **UPDATE_SETTINGS** | **PASS** | Line 152-163: Merges `action.settings` (a `Partial<TimerConfig>`) into the timer. Syncs `remainingSeconds` when `durationSeconds` changes during idle status. Matches spec. |
+
+#### (2) `TimerProvider` component
+
+| Requirement | Verdict | Evidence |
+|---|---|---|
+| Wraps `useReducer` | **PASS** | Line 181: `useReducer(timerReducer, undefined, loadPersistedState)` |
+| Initializes from 6 default presets | **PASS** | Lines 27-34 (`buildInitialState`): maps `DEFAULT_PRESETS` (6 items, verified in `presets.ts`), each with `status: 'idle'`, `remainingSeconds: preset.durationSeconds`, `endTimestamp: null`. Used as lazy initializer fallback. |
+| Each gets unique id | **PASS** | Preset IDs are inherited from `DEFAULT_PRESETS` (`black-tea`, `green-tea`, etc.) — all unique. |
+
+#### (3) localStorage persistence
+
+| Requirement | Verdict | Evidence |
+|---|---|---|
+| Persist on every state change | **PASS** | Lines 184-186: `useEffect` with `[timers]` dependency calls `persistState(timers)`. |
+| Persist timer configs and active timer states | **PASS** | Line 83: `JSON.stringify(timers)` persists the full `TimerState[]` which includes all config fields (`id`, `label`, `durationSeconds`, `color`) and runtime fields (`endTimestamp`, `status`, `remainingSeconds`). |
+| On load, restore running timers with endTimestamp > Date.now() | **PASS** | Lines 55-61: If `status === 'running'` and `endTimestamp > now`, recomputes `remainingSeconds = Math.ceil((endTimestamp - now) / 1000)`. |
+| On load, mark finished if endTimestamp < Date.now() | **PASS** | Lines 63-69: Sets `status: 'finished'`, `remainingSeconds: 0`, `endTimestamp: null`. |
+| Fallback to defaults on invalid/missing data | **PASS** | Lines 47, 50, 74: Returns `buildInitialState()` if no stored data, invalid JSON, empty array, or parse error. |
+
+#### (4) Export `useTimerContext()` custom hook
+
+| Requirement | Verdict | Evidence |
+|---|---|---|
+| Exported | **PASS** | Line 200: `export function useTimerContext()` |
+| Throws if used outside provider | **PASS** | Lines 202-204: Checks for `null` context and throws `Error('useTimerContext must be used within a TimerProvider')`. |
+
+### Compile & Lint
+
+| Check | Result |
+|---|---|
+| `tsc --noEmit` | **PASS** — No errors. |
+| ESLint | **N/A** — No eslint config or eslint dependency at project level. The `package.json` has a `lint` script but eslint is not in devDependencies. |
+| Strict tsconfig (no `any`) | **PASS** — `"strict": true` in `tsconfig.app.json`. No `any` usage in the file. |
+
+### Findings
+
+**1. [Medium] Unsafe cast of parsed localStorage data — no runtime validation**  
+File: `src/context/TimerContext.tsx:54`  
+The parsed JSON is cast via `(parsed as TimerState[])` with no runtime validation that each element has the required shape (`id`, `status`, `endTimestamp`, `remainingSeconds`, `durationSeconds`, etc.). If the stored data is corrupt, partially migrated from a different version, or manually tampered with, accessing properties like `timer.status` or `timer.endTimestamp` could produce undefined values that flow silently through the reducer and UI without error.  
+**Recommendation**: Add minimal structural checks (e.g., verify each element has `id`, `status`, `durationSeconds` fields of the correct types), or wrap the `map` in a try/catch that falls back to defaults on any per-element failure.
+
+**2. [Medium] `UPDATE_SETTINGS` can overwrite runtime state fields (status, remainingSeconds, endTimestamp)**  
+File: `src/context/TimerContext.tsx:153`  
+`action.settings` is typed as `Partial<TimerConfig>`, which includes `id`. The spread `{ ...timer, ...action.settings }` could overwrite `timer.id`, breaking the identity of the timer. While `TimerConfig` doesn't include `status`/`remainingSeconds`/`endTimestamp`, it does include `id`, `label`, `color`, and `durationSeconds` — changing `id` would make it impossible to dispatch further actions to the timer.  
+**Recommendation**: Exclude `id` from the merge, e.g. `const { id: _id, ...rest } = action.settings;` and merge `rest` only.
+
+**3. [Low] No unit tests for `timerReducer` or `TimerProvider`**  
+No `TimerContext.test.tsx` or equivalent test file was found. The other hooks (`useLongPress`, `useTimerAnimation`) both have test files. While the task description doesn't explicitly require tests, the project convention is to have them. Untested reducer logic risks regressions.
+
+**4. [Low] `loadPersistedState` doesn't handle the case where persisted array length differs from preset count**  
+File: `src/context/TimerContext.tsx:54`  
+If the user upgrades to a version with more/fewer presets, the persisted array won't match the expected preset set. New presets won't appear and removed presets will persist. This is a forward-compatibility concern rather than an immediate bug.
+
+**5. [Low] JSDoc missing on `loadPersistedState` return semantics for edge cases**  
+File: `src/context/TimerContext.tsx:44`  
+The JSDoc on `loadPersistedState` is good overall but doesn't document the `parsed.length === 0` guard, which silently falls back to defaults. Minor documentation gap.
+
+### Summary
+
+The implementation is **correct and complete** against all four explicit acceptance criteria. The `timerReducer` handles all six action types as specified. The `TimerProvider` properly initializes from presets, wires up `useReducer`, and persists to `localStorage` on every state change. The load-time timestamp reconciliation logic is sound. The `useTimerContext` hook is exported and throws when used outside the provider. TypeScript compiles cleanly with strict mode.
+
+The two medium findings (unsafe cast of localStorage data, and `id` being mergeable in `UPDATE_SETTINGS`) represent real but non-critical risks — the unsafe cast could cause runtime errors with corrupted storage, and the `id` merge issue would only manifest if a consumer explicitly dispatched `{ type: 'UPDATE_SETTINGS', id: '...', settings: { id: 'different' } }`, which is unlikely but possible.
+---

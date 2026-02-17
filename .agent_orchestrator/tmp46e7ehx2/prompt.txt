@@ -1,0 +1,99 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Only include findings that represent actual issues requiring code changes.
+- EXCLUDE positive observations, praise, informational notes, and
+  intentional/documented design decisions that need no action.
+- If a finding is labeled 'positive', 'by design', or explicitly states
+  no change is needed, drop it.
+- Return an empty findings array if the review found no actionable issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+## Review Findings
+
+### Verification Summary
+
+| Check | Result |
+|---|---|
+| `tsc --noEmit` | Pass — zero errors |
+| `eslint .` | Pass — zero warnings/errors |
+| `vitest run` | Pass — 127 tests across 9 files, 0 failures |
+| New dependencies | None added |
+| Strict tsconfig | Confirmed (`"strict": true`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`) |
+
+---
+
+### Acceptance Criteria Evaluation
+
+#### AC1: Audio — Play a short alert sound when a timer reaches 0 using Web Audio API
+**PASS.** `src/utils/alertSound.ts` generates a three-tone ascending beep (660/880/1100 Hz) using `OscillatorNode` + `GainNode` via the Web Audio API. No external audio files. The `AudioContext` is lazily created and reused (line 25). Suspended contexts are resumed before playback (lines 37–41). The function is a no-op when the API is unavailable (line 61). Seven unit tests cover creation, frequencies, routing, suspend/resume, reuse, and unavailability.
+
+#### AC2: Visual — CSS animation (scale pulse + glow) on the finished timer ring
+**PASS.** `TimerRing.module.css` adds two CSS animations: `pulseScale` (scale 1→1.06→1, 1.5s infinite) and `glowPulse` (drop-shadow ramp, 1.5s infinite). `TimerRing.tsx` accepts a new `finished` boolean prop (default `false`) that toggles `ringFinished` and `progressFinished` CSS module classes. The inline `style={{ color }}` on the SVG enables `currentColor` references in the glow filter. Four new tests verify class application and inline style toggling.
+
+#### AC3: Background resume — Play alarm when app resumes and finished state is detected
+**PASS.** `src/hooks/useTimerAlert.ts` implements two mechanisms:
+1. **Normal finish detection** (lines 28–43): A `useEffect` on `[timers]` edge-detects status transitions to `'finished'` using a `prevStatusRef` map.
+2. **Visibility change handler** (lines 57–81): A `visibilitychange` event listener re-checks for newly-finished timers when the page becomes visible, covering cold-resume scenarios (e.g., iOS PWA unfreezing).
+
+The `reconcileTimer` function in `TimerContext.tsx` (lines 112–139) already marks expired running timers as `'finished'` on load, so background-expired timers are reconciled before the hook fires.
+
+#### AC4: Integration into existing timer finish flow
+**PASS.** `useTimerAlert()` is called in the `GlobalEffects` component in `App.tsx` (line 8), inside the `TimerProvider`. It reads from `useTimerContext()` and reacts to state changes — cleanly separated from the timer engine itself.
+
+---
+
+### Findings
+
+#### Finding 1 — `useTimerAlert` skips alert for timers that are already `finished` on initial mount (by design, but edge case exists)
+**Severity: medium**
+
+In `useTimerAlert.ts:34`, the guard `prev !== undefined` prevents the alert from firing on the very first render. This is intentional — the JSDoc explains it prevents sounds on page reload for already-acknowledged finished timers. However, this means that if a timer expired while the app was backgrounded AND the page was fully reloaded (not just resumed), the reconciled-to-`finished` timer will NOT trigger an alert sound because `prev` is `undefined` on mount.
+
+**Evidence:** `useTimerAlert.ts:34` — `if (timer.status === 'finished' && prev !== undefined && prev !== 'finished')`. The test at line 60–71 of `useTimerAlert.test.tsx` explicitly asserts this behavior: "does not play sound on initial render when timer is already finished."
+
+The task spec says: "If a timer expired while the app was suspended/backgrounded, play the alarm sound immediately when the app resumes and the finished state is detected." A full page reload after background expiration is a valid sub-scenario of "background resume." The `reconcileTimer` path in `loadState()` will transition running → finished, but by the time `useTimerAlert` mounts, the timer is already `finished` on the first render, so `prev` is `undefined` and the sound is skipped.
+
+**Note:** This is a deliberate design trade-off (avoids spurious sounds on every reload if a user already saw the finished state). Whether it's correct depends on product intent — if a timer expired while the phone was asleep and the user opens the PWA fresh, they may expect to hear the alert.
+
+#### Finding 2 — Visibility change handler closure captures stale `timers` reference
+**Severity: medium**
+
+In `useTimerAlert.ts:57–81`, the second `useEffect` registers a `visibilitychange` handler that closes over the `timers` array from the current render. The effect re-runs on `[timers]` changes, removing and re-adding the listener. However, during the cold-resume scenario the hook is designed to handle (iOS PWA unfreezing where "the component tree is preserved but no re-render fires"), the `timers` array in the closure may be stale — it reflects the pre-suspend state, not the reconciled state. This means the handler iterates over old timer statuses, potentially missing the `running → finished` transition entirely.
+
+**Evidence:** `useTimerAlert.ts:64` — `for (const timer of timers)` uses the closed-over `timers` from the render when the effect last ran. If no re-render occurs (the stated design concern), this `timers` is stale.
+
+#### Finding 3 — `__resetAudioForTesting` is exported from production bundle
+**Severity: low**
+
+`alertSound.ts:97` exports `__resetAudioForTesting` with a JSDoc comment claiming it is "tree-shaken from production." However, tree-shaking depends on the bundler and whether the export is used. With Vite/Rollup, unused exports ARE tree-shaken from the production build, so this is safe in practice. The concern is minor — the function name uses the `__` convention and the JSDoc documents it as `@internal`.
+
+#### Finding 4 — `glowPulse` uses `currentColor` which depends on inline style trick
+**Severity: low**
+
+The CSS animation `glowPulse` in `TimerRing.module.css:36–44` uses `currentColor` for the `drop-shadow` filter. This works because `TimerRing.tsx:72` sets `style={{ color }}` on the SVG when `finished=true`. This coupling between the CSS and the component's inline style is implicit — if someone removes the inline style thinking it's unnecessary, the glow color will fall back to whatever `color` is inherited from the parent (likely black or the page default) rather than the timer's color. A brief comment in the CSS would help, but this is not a functional issue today.
+
+#### Finding 5 — Documentation updated appropriately
+**Severity: none (pass)**
+
+`README.md` was updated with a comprehensive "Completion alerts" section covering Audio, Visual, and Background resume sub-features. The Architecture table includes the new `Alerts` row mapping to `useTimerAlert.ts` and `alertSound.ts`. This is accurate and complete.
+
+---
+
+### Summary
+
+| Severity | Count | Details |
+|---|---|---|
+| Critical | 0 | — |
+| High | 0 | — |
+| Medium | 2 | #1 No alert on full-reload after background expiry; #2 Stale closure in visibility handler |
+| Low | 2 | #3 Test-only export in prod bundle (tree-shaken); #4 Implicit CSS/inline-style coupling |
+
+**Overall assessment:** The implementation is well-structured, fully tested (7 + 7 + 4 new tests), type-safe, lint-clean, and no new dependencies were added. The two medium findings relate to edge cases in the background-resume scenario — Finding #1 is a conscious design choice (with a test asserting it) but may not match the spec's intent for full-reload-after-expiry, and Finding #2 is a theoretical concern for the stated cold-resume scenario where no re-render fires.
+---

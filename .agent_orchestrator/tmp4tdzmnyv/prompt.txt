@@ -1,0 +1,94 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+No project-level ESLint config exists (only node_modules). ESLint cannot be run. Let me verify the `_id` unused variable doesn't cause a tsc issue (it compiled fine, but let me double-check the tsconfig strict settings regarding unused params).
+
+The `noUnusedLocals: true` and `noUnusedParameters: true` are set in `tsconfig.app.json`. The `_id` variable on line 79 uses the underscore prefix convention. TypeScript treats `_`-prefixed variables as intentionally unused with `noUnusedLocals`/`noUnusedParameters` — and indeed `tsc --noEmit` passed cleanly. Good.
+
+Now let me verify the `UPDATE_SETTINGS` action's type safety more carefully — the `settings` field is `Partial<TimerConfig>`, and the destructuring on line 79 does `{ id: _id, ...safeSettings }`. The type of `safeSettings` after destructuring `id` from `Partial<TimerConfig>` would be `Omit<Partial<TimerConfig>, 'id'>`, which is `{ label?: string; durationSeconds?: number; color?: string }`. Then `{ ...timer, ...safeSettings }` merges this into `TimerState`. That's type-safe.
+
+Let me verify there are exactly 6 default presets as specified.
+
+The `DEFAULT_PRESETS` array in `src/data/presets.ts` contains exactly 6 entries: black-tea, green-tea, oolong-tea, jasmine-tea, earl-grey, matcha. Each has a unique `id`. Good.
+
+Now let me compile the full review.
+
+---
+
+## Review Findings — TimerContext.tsx
+
+### Acceptance Criteria Evaluation
+
+#### (1) `timerReducer` handling all `TimerAction` cases
+
+| Action | Verdict | Evidence |
+|--------|---------|----------|
+| **START** | **PASS** | Line 31-36: Sets `status: 'running'`, computes `endTimestamp` from `Date.now() + remainingSeconds * 1000`. |
+| **PAUSE** | **PASS** | Lines 38-50: Sets `status: 'paused'`, computes `remainingSeconds` from `endTimestamp - Date.now()` (clamped to 0), clears `endTimestamp` to `null`. Handles null `endTimestamp` gracefully. |
+| **RESET** | **PASS** | Lines 52-58: Sets `status: 'idle'`, restores `remainingSeconds` to `durationSeconds`, clears `endTimestamp`. |
+| **TICK** | **PASS** | Lines 60-67: Updates `remainingSeconds` from `endTimestamp - Date.now()`, clamped to 0. Returns unchanged if `endTimestamp` is null. |
+| **FINISH** | **PASS** | Lines 69-75: Sets `status: 'finished'`, `remainingSeconds: 0`, `endTimestamp: null`. |
+| **UPDATE_SETTINGS** | **PASS** | Lines 77-89: Merges `Partial<TimerConfig>` into timer. Protects `id` from overwrite. Syncs `remainingSeconds` when `durationSeconds` changes on idle timers. |
+
+#### (2) TimerProvider with useReducer, initialized from 6 default presets
+
+**PASS** — Line 214: `useReducer(timerReducer, undefined, loadInitialState)` with lazy initializer. Lines 154-162: `loadInitialState()` maps `DEFAULT_PRESETS` (6 entries) to `TimerState` with `status: 'idle'`, `remainingSeconds: durationSeconds`, `endTimestamp: null`. Each preset has a unique `id`.
+
+#### (3) localStorage persistence
+
+**PASS** — Lines 113-128: `persistState()` saves all timer configs and active states (including `endTimestamp`, `status`, `remainingSeconds`). Lines 217-219: `useEffect` persists on every state change. Lines 141-162: `loadInitialState()` restores from localStorage. Lines 169-185: `reconcileTimer()` handles running timers: future `endTimestamp` → recompute remaining; past `endTimestamp` → mark finished.
+
+#### (4) `useTimerContext()` hook throws outside provider
+
+**PASS** — Lines 233-239: Returns context or throws `Error('useTimerContext must be used within a TimerProvider')`.
+
+### Findings
+
+**1. No ESLint configuration in the project** — Severity: **low**
+
+The task specifies "Lint with ESLint" but the project has no `eslint.config.js` (or equivalent) at the project root. ESLint cannot be run. This is a project-level gap, not a defect in the implementation files themselves. The TypeScript strict compile check passes cleanly.
+
+**2. `PersistedTimer` interface duplicates `TimerState` fields** — Severity: **low**
+
+`PersistedTimer` (lines 102-110) manually redeclares all fields from `TimerState`. This is intentional for decoupling the serialization shape from the runtime type, and `persistState` explicitly maps to this shape. However, if `TimerState` gains new fields, `PersistedTimer` won't automatically include them. This is a reasonable design trade-off for explicit persistence control.
+
+**3. `reconcileTimer` does not handle paused timers with a stale `endTimestamp`** — Severity: **low**
+
+`reconcileTimer` (line 170) only reconciles when `status === 'running'`. If somehow a paused timer had an `endTimestamp` (shouldn't happen given the PAUSE action clears it), it would be restored as-is. The reducer ensures PAUSE always sets `endTimestamp: null`, so this is not a practical issue.
+
+**4. `Math.round` vs `Math.ceil`/`Math.floor` for remaining seconds** — Severity: **low**
+
+Lines 44, 64, 176 use `Math.round()` for converting ms to seconds. This means a timer with 29.6s remaining shows as 30s. This is a UX-level design choice — rounding is reasonable for display purposes and consistent across all three locations.
+
+**5. Tests are comprehensive and all pass** — Severity: **N/A (positive)**
+
+24 tests covering: all 6 reducer actions, edge cases (null endTimestamp, past endTimestamp, id protection), localStorage init/restore/reconciliation for running/paused/expired timers, invalid/empty storage fallback, and the hook throw behavior. All 24 pass.
+
+**6. TypeScript strict compilation passes** — Severity: **N/A (positive)**
+
+`tsc --noEmit` completes with no errors. The tsconfig has `strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`, and `noFallthroughCasesInSwitch: true`. No `any` usage found.
+
+**7. JSDoc on all exported symbols** — Severity: **N/A (positive)**
+
+`timerReducer` (line 17-22), `TimerProvider` (line 207-212), `useTimerContext` (line 228-231), and `STORAGE_KEY` (implicit from `export const`) all have JSDoc comments.
+
+### Summary
+
+| Severity | Count | Details |
+|----------|-------|---------|
+| Critical | 0 | — |
+| High | 0 | — |
+| Medium | 0 | — |
+| Low | 3 | Missing project ESLint config (#1), PersistedTimer duplication (#2), reconcileTimer narrow scope (#3), Math.round choice (#4) |
+
+**Overall verdict**: The implementation fully satisfies all four acceptance criteria. The code is well-structured, type-safe (strict TS, no `any`), has proper JSDoc on exports, and has thorough test coverage (24/24 passing). The low-severity findings are design trade-offs, not defects. No blocking issues.
+---

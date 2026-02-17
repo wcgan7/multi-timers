@@ -1,0 +1,117 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+I now have all the information needed for a thorough review. Here is my analysis:
+
+---
+
+## Review: TimerCell Component
+
+### Files Reviewed
+- `src/components/TimerCell/TimerCell.tsx` (151 lines)
+- `src/components/TimerCell/TimerCell.module.css` (91 lines)
+- `src/components/TimerCell/index.ts` (2 lines)
+
+### Build Verification
+- **tsc --noEmit**: PASS (no errors)
+- **ESLint**: PASS (no errors)
+
+---
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Status | Evidence |
+|---|-----------|--------|----------|
+| 1 | Composes TimerRing + centered label + digital mm:ss | **PASS** | `TimerCell.tsx:144-148` — `TimerRing` rendered inside `ringWrapper`, label overlaid via absolute positioning, `formatTime(remainingSeconds)` produces mm:ss below |
+| 2 | Single click → START (idle/paused) or PAUSE (running) | **PASS** | `TimerCell.tsx:83-89` — `handleSingleClick` dispatches `pause()` if running, `start()` otherwise. Also correctly handles `finished` state (calls `start()`) |
+| 3 | Double click → RESET | **PASS** | `TimerCell.tsx:91-93` — `handleDoubleClick` calls `reset()` |
+| 4 | Click vs double-click disambiguation (~250ms delay) | **PASS** | `TimerCell.tsx:12,99-112` — `CLICK_DELAY_MS = 250`, first click sets timeout, second click within window cancels timeout and fires double-click |
+| 5 | Right-click → preventDefault, open SettingsModal | **PASS** | `TimerCell.tsx:120-126` — `handleContextMenu` calls `e.preventDefault()` then `openSettings()` |
+| 6 | Long-press (mobile) → open SettingsModal via useLongPress | **PASS** | `TimerCell.tsx:130-133` — `useLongPress({ onLongPress: openSettings, onPress: handlePress })`, handlers spread at line 139 |
+| 7 | Idle state: dimmed ring | **PASS** | `TimerCell.module.css:49-51` — `.idle { opacity: 0.55 }` |
+| 8 | Running state: animated ring draining via useTimerAnimation | **PASS** | `TimerCell.tsx:68,72-77` — `useTimerAnimation` called; `displayProgress` uses rAF-interpolated value only when running |
+| 9 | Paused state: pulsing CSS animation | **PASS** | `TimerCell.module.css:63-75` — `.paused { animation: pulse 1.5s ease-in-out infinite }` |
+| 10 | Finished state: ring empty + flash/glow animation | **PASS** | `TimerCell.module.css:78-91` — `.finished { animation: flash 0.8s ease-in-out infinite alternate }` with brightness filter |
+| 11 | Uses useTimerContext for state | **PASS** | `TimerCell.tsx:56` — `const { timers } = useTimerContext()` |
+| 12 | Uses useTimer for control | **PASS** | `TimerCell.tsx:58` — `const { start, pause, reset } = useTimer(id)` |
+| 13 | JSDoc on exported symbols | **PASS** | JSDoc present on `TimerCellProps` (line 14), `TimerCell` (lines 42-54), `statusClass` helper (lines 23-27) |
+| 14 | No `any` usage | **PASS** | No `any` found anywhere |
+| 15 | Strict tsc compiles | **PASS** | `tsc --noEmit` succeeds |
+| 16 | ESLint passes | **PASS** | `eslint` returns no errors |
+
+---
+
+### Findings
+
+#### 1. Missing cleanup of click disambiguation timer on unmount — **Medium**
+
+**File:** `TimerCell.tsx:81,107`
+
+The `clickTimerRef` timeout is never cleared when the component unmounts. If the user clicks once and the component unmounts within the 250ms window, `handleSingleClick` will execute against a potentially stale/unmounted component. While React hooks (`useTimer`, `useTimerContext`) use refs that would prevent crashes, the dispatch call would still fire unnecessarily.
+
+**Recommendation:** Add a `useEffect` cleanup:
+```tsx
+useEffect(() => {
+  return () => {
+    if (clickTimerRef.current !== null) {
+      clearTimeout(clickTimerRef.current);
+    }
+  };
+}, []);
+```
+
+#### 2. `useTimerAnimation` runs continuously even when timer is idle/paused/finished — **Low**
+
+**File:** `TimerCell.tsx:68`
+
+`useTimerAnimation` is called unconditionally and starts a `requestAnimationFrame` loop even when the timer isn't running (the effect re-triggers whenever `remainingSeconds` or `totalDurationSeconds` change). The component partially mitigates this by using `displayProgress` (lines 72-77) which ignores the animated value for non-running states, but the rAF loop still runs in the background until those values change again.
+
+This is a minor inefficiency — the hook was designed this way and the loop self-pauses when the page is hidden. No action required, but worth noting for future optimization.
+
+#### 3. `statusClass` lacks default/exhaustive return annotation — **Low**
+
+**File:** `TimerCell.tsx:28-39`
+
+The `switch` in `statusClass` has no `default` case. TypeScript's exhaustiveness checking protects against missing cases at compile time (since `TimerStatus` is a union of four literals), so this is safe. However, if a new status were added to `TimerStatus` in the future, the compiler would flag it. This is correctly handled — no issue.
+
+#### 4. No keyboard interaction support — **Medium**
+
+**File:** `TimerCell.tsx:140-141`
+
+The component has `role="button"` and `tabIndex={0}` (good for accessibility), but there are no `onKeyDown`/`onKeyPress` handlers for Enter/Space to trigger the click action. A keyboard user can tab to the cell but cannot activate it. The task description doesn't explicitly require keyboard support, but `role="button"` semantically implies it per WAI-ARIA guidelines.
+
+**Recommendation:** Add an `onKeyDown` handler that calls `handlePress()` on Enter/Space to match the ARIA contract.
+
+#### 5. Hover state only for idle — **Low**
+
+**File:** `TimerCell.module.css:53-55`
+
+The `.idle:hover` rule increases opacity to 0.75 on hover, which is a nice touch. Other states don't have hover effects, which is fine — running/paused/finished have their own visual indicators.
+
+#### 6. Good: `touch-action: manipulation` — **Informational**
+
+**File:** `TimerCell.module.css:9`
+
+`touch-action: manipulation` correctly prevents the browser's 300ms tap delay on mobile, complementing the custom click disambiguation logic. This is well done.
+
+---
+
+### Summary
+
+The implementation is **solid and well-structured**. It correctly fulfills all acceptance criteria from the task description. The code is well-documented with JSDoc, uses proper TypeScript typing (no `any`), compiles cleanly, and passes lint. The component correctly composes all required dependencies (`TimerRing`, `useTimerContext`, `useTimer`, `useTimerAnimation`, `useLongPress`, `formatTime`) and implements all four interaction patterns with proper click/double-click disambiguation.
+
+**Findings summary:**
+- **Critical:** 0
+- **High:** 0
+- **Medium:** 2 (missing cleanup on unmount, missing keyboard handler for `role="button"`)
+- **Low:** 3 (informational/minor)
+---

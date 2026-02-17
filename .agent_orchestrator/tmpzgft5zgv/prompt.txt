@@ -1,0 +1,68 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have a complete picture. Let me compile the review findings.
+
+---
+
+## Review Findings — Screen Wake Lock Integration
+
+### Verification Results
+
+| Check | Status |
+|-------|--------|
+| `tsc --noEmit` | Pass (no errors) |
+| `eslint` on changed files | Pass (no warnings/errors) |
+| `vitest run` (full suite, 106 tests) | Pass |
+| `vitest run useWakeLock.test.tsx` (11 tests) | Pass |
+
+---
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Verdict | Evidence |
+|---|-----------|---------|----------|
+| 1 | Acquire wake lock when any timer transitions to `'running'` | **PASS** | `useWakeLock.ts:21` — `timers.some(t => t.status === 'running')` drives the effect at line 33. Test at line 84 confirms acquisition. |
+| 2 | Release wake lock when ALL timers are idle/finished | **PASS** | The effect at line 40-42 calls `releaseWakeLock` when `hasRunningTimer` is false. Test at line 106 dispatches RESET and verifies `sentinel.release` is called. |
+| 3 | Re-acquire on `visibilitychange → visible` | **PASS** | Second `useEffect` at line 55-71 listens for `visibilitychange`, checks `document.visibilityState === 'visible'` and `hasRunningTimerRef.current`. Test at line 167 confirms re-acquisition. |
+| 4 | Wake lock auto-released when page hidden (browser behavior) | **PASS** | The hook does not explicitly release on hidden (correct — the browser handles this). Test at line 231 confirms no re-request on `hidden`. |
+| 5 | Wrap in try/catch for graceful degradation | **PASS** | `acquireWakeLock` has try/catch at line 92-107. `releaseWakeLock` has try/catch at line 123-127. `isWakeLockSupported()` guard at lines 34 and 56. Tests at lines 275 and 298 cover both failure paths. Unsupported-browser suite at line 327. |
+| 6 | Implemented as `useWakeLock` hook in `src/hooks/` | **PASS** | File: `src/hooks/useWakeLock.ts`. |
+| 7 | Hook monitors timer context and manages wake lock lifecycle | **PASS** | Imports `useTimerContext` at line 2, derives `hasRunningTimer` at line 21. |
+| 8 | Integrated into app component tree | **PASS** | `App.tsx` wraps content in `TimerProvider`, `AppContent` calls `useWakeLock()`. |
+
+---
+
+### Findings
+
+**1. LOW — `releaseWakeLock` isCancelled check is dead code**
+
+In `useWakeLock.ts:129`, the `isCancelled()` check in `releaseWakeLock` runs after the `sentinel.release()` await completes, but the function has already nulled the ref and released the sentinel — there's nothing left to guard. The `isCancelled` parameter is passed through but never meaningfully influences behavior in `releaseWakeLock` (the early-returns at line 119 and the release at line 124 execute unconditionally). This is harmless but adds unnecessary API surface.
+
+**2. LOW — `paused` status not explicitly tested**
+
+The task description says "release when ALL timers are idle or finished." The hook correctly releases when `hasRunningTimer` is false, which covers `paused` status implicitly. However, no test explicitly validates the `paused` status path. The logic is correct — `paused` simply isn't `'running'`, so `.some()` returns false — but an explicit test case for the paused state transition would improve coverage confidence.
+
+**3. LOW — Visibility change handler does not use `isCancelled` pattern**
+
+In `useWakeLock.ts:63`, the `acquireWakeLock` call inside `onVisibilityChange` passes `() => false` as the cancellation function. Since the visibility effect at line 55 has an empty dependency array `[]` and only registers/unregisters the event listener, there's no stale-closure risk. This is technically correct, but the inconsistency with the main effect's cancellation pattern (`() => cancelled`) is worth noting for maintainability.
+
+**4. LOW — No test for rapid start/stop race condition**
+
+The `cancelled` flag pattern at lines 36-47 handles the case where a rapid running→idle transition could cause a dangling acquire. No test covers this race scenario explicitly. The pattern is correctly implemented — the cleanup sets `cancelled = true` and calls `releaseWakeLock` — but a test would validate the intent.
+
+---
+
+### Summary
+
+The implementation is **well-structured and production-ready**. All acceptance criteria are met. TypeScript compiles cleanly, ESLint passes, and all 11 tests pass (106 total). The hook correctly manages the wake lock lifecycle, handles browser API failures gracefully, re-acquires on visibility changes, and properly integrates into the component tree. All four findings are LOW severity, related to minor test coverage gaps and a dead code path — none are blocking.
+---

@@ -1,0 +1,94 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have a comprehensive understanding of the implementation. Let me compile my review findings.
+
+---
+
+## Review Findings
+
+### Acceptance Criteria Evaluation
+
+#### AC1: Web Worker (`src/workers/timer.worker.ts`) runs `setInterval` at 250ms, posts `{ type: 'tick', now: Date.now() }`
+**PASS.** The worker at lines 14, 20-23 sets `TICK_INTERVAL_MS = 250` and posts `{ type: 'tick', now: Date.now() }`. Tests verify this at `timer.worker.test.ts:51-66`.
+
+#### AC2: Worker accepts `start` and `stop` commands via `postMessage`
+**PASS.** `self.onmessage` handler at lines 33-48 switches on `data.command` for `'start'` and `'stop'`. Invalid/null messages are silently ignored (line 35). Tests cover start, stop, restart, idempotency, and invalid input.
+
+#### AC3: useTimer initializes singleton Web Worker shared across all timer instances
+**PASS.** Module-scoped `worker` variable (line 16) with `workerRefCount` (line 18) and `initWorker()`/`releaseWorker()` functions. Tests at `useTimer.test.tsx:521-588` verify shared lifecycle.
+
+#### AC4: START — computes `endTimestamp = Date.now() + remainingMs`, dispatches START, persists to localStorage
+**PASS.** `start()` callback (lines 298-304) dispatches `{ type: 'START', id }`. The reducer (`TimerContext.tsx:34-38`) computes `endTimestamp = Date.now() + timer.remainingSeconds * 1000`. Persistence is handled by `TimerProvider`'s `useEffect` on `timers` (line 187-189).
+
+#### AC5: PAUSE — computes `remaining = endTimestamp - Date.now()`, dispatches PAUSE, updates localStorage
+**PASS.** `pause()` (lines 306-312) dispatches `{ type: 'PAUSE', id }`. Reducer (lines 41-50) computes `remaining` from `endTimestamp - Date.now()` with `Math.ceil`, clears `endTimestamp`. Persistence automatic.
+
+#### AC6: On each Worker tick — computes `remaining = max(0, endTimestamp - Date.now())`, dispatches TICK/FINISH
+**PASS.** `evaluateRunningTimer()` (lines 173-189) computes `remainingMs = Math.max(0, endTimestamp - Date.now())`, dispatches `FINISH` when <= 0, dispatches `TICK` with `Math.ceil(remainingMs / 1000)`. Tick listener at lines 232-243 calls this. Tests verify both TICK and FINISH behavior.
+
+#### AC7: Adds `visibilitychange`, `pageshow`, `focus` event listeners — recalculates on resume
+**PASS.** Lines 249-271 register all three listeners. `visibilitychange` only fires on `document.visibilityState === 'visible'` (line 257). Tests at lines 234-305 verify all three events and the hidden-state guard.
+
+#### AC8: Falls back to main-thread `setInterval` at 250ms if Web Worker fails
+**PASS.** `initWorker()` catches construction failure (line 125-128). `worker.onerror` handler (lines 117-123) terminates and falls back. `requestStart()`/`requestStop()` (lines 39-57) manage fallback interval. Tests cover both construction failure and post-creation error fallback.
+
+#### AC9: Returns `{ start, pause, reset, toggleStartPause }`
+**PASS.** Line 336: `return { start, pause, reset, toggleStartPause }`. Interface defined at lines 152-162. Test at line 70-77 verifies all four are functions.
+
+### Code Quality Findings
+
+**1. TICK action type change is a coordinated refactor** — Severity: **low**
+- `TimerAction.TICK` was changed from `{ type: 'TICK'; id: string }` to `{ type: 'TICK'; id: string; remainingSeconds: number }` (`types/timer.ts:38`).
+- The reducer was updated to use `action.remainingSeconds` instead of computing from `Date.now()` (`TimerContext.tsx:61-66`).
+- The reducer test was updated to match.
+- **Evidence:** This is a valid architectural improvement — it makes the reducer pure (no `Date.now()` calls), moving time computation to the hook. The change is fully consistent across types, reducer, and tests.
+
+**2. Tick suppression optimization is well-implemented** — Severity: **low** (positive observation)
+- `evaluateRunningTimer()` at line 185 only dispatches TICK when `remainingSeconds !== currentRemainingSeconds`, avoiding ~3 of 4 redundant renders at 250ms tick rate. Test at lines 461-504 explicitly verifies this.
+
+**3. Module-scoped singleton state with `__resetForTesting` export** — Severity: **low**
+- Module-scoped mutable state (`worker`, `fallbackIntervalId`, `workerRefCount`, etc.) is necessary for the singleton pattern. The `__resetForTesting()` export (line 351) is annotated with `@internal` JSDoc and the comment explains it's tree-shaken. This is an acceptable pattern for testing module singletons.
+
+**4. `trackedTimerIds` set deduplication is correct for StrictMode** — Severity: **low** (positive observation)
+- `trackStart()` uses an id-based set (line 66) preventing double-counting from React StrictMode double-mount. The cleanup in the mount effect (lines 287-289) also checks before stopping, preventing underflow.
+
+**5. JSDoc coverage on exported symbols** — Severity: **low**
+- All exported functions and interfaces have JSDoc: `useTimer` (line 203), `UseTimerReturn` (line 152), `__resetForTesting` (line 344), `WorkerCommand` (`worker.ts:1`), `WorkerTick` (`worker.ts:6`). Worker module has a file-level JSDoc (lines 1-10).
+
+**6. No `any` usage** — Severity: **low** (positive observation)
+- Grep confirms zero `any` usage across all three new files. TypeScript strict mode passes with `tsc --noEmit`.
+
+### Verification Results
+
+| Check | Result |
+|---|---|
+| `tsc --noEmit` | Pass — no errors |
+| ESLint | Pass — no warnings or errors |
+| Tests (60 total) | All 60 pass |
+| `any` usage | None found |
+| JSDoc on exports | Complete |
+
+### Summary
+
+**No critical, high, or medium findings.** The implementation is solid:
+- All 9 acceptance criteria are met with concrete evidence.
+- The code is well-structured with a clean singleton pattern, proper cleanup, and StrictMode compatibility.
+- The refactoring of `TICK` to carry `remainingSeconds` in the action payload is a sound improvement that makes the reducer pure.
+- Test coverage is thorough (27 hook tests, 9 worker tests, tests updated for context changes).
+- TypeScript strict mode passes, ESLint passes, no `any` types.
+
+**Findings:**
+1. **(low)** TICK action type refactor changes the reducer contract — coordinated correctly across types, reducer, reducer tests, and hook.
+2. **(low)** Module-scoped singleton state with test reset helper — acceptable pattern, properly documented.
+3. **(low)** Tick suppression optimization avoids redundant renders — verified by dedicated test.
+---

@@ -1,0 +1,71 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have a comprehensive picture of the entire implementation. Let me compile the review.
+
+---
+
+## Review: Web Worker Timer Engine & useTimer Hook
+
+### Summary
+
+The implementation is well-structured, thoroughly tested (59 tests, all passing), type-safe (tsc passes with strict mode, no `any`), and lint-clean. All acceptance criteria are met. The code demonstrates careful attention to edge cases including StrictMode double-mount, visibility recovery, singleton lifecycle management, and fallback when Web Workers are unavailable.
+
+---
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Status | Evidence |
+|---|-----------|--------|----------|
+| 1 | `src/workers/timer.worker.ts` — single shared Web Worker with `setInterval` at 250ms posting `{ type: 'tick', now: Date.now() }` | **PASS** | `timer.worker.ts:20-23` — interval at `TICK_INTERVAL_MS = 250`, posts `{ type: 'tick', now: Date.now() }`. Tests verify message shape at `timer.worker.test.ts:68-78`. |
+| 2 | Worker accepts `'start'` and `'stop'` commands via `postMessage` | **PASS** | `timer.worker.ts:33-48` — `self.onmessage` switch on `data.command`. Tests at lines 51-66, 81-96, 113-133. |
+| 3 | `useTimer` initializes the Web Worker as a singleton shared across instances | **PASS** | Module-scoped `worker` variable with `initWorker()`/`releaseWorker()` ref-counting at `useTimer.ts:95-137`. Test `useTimer.test.tsx:549-574` verifies two hook instances share lifecycle. |
+| 4 | On START: computes `endTimestamp = Date.now() + remainingMs`, dispatches START, persists to localStorage | **PASS** | START dispatch at `useTimer.ts:293`; reducer computes `endTimestamp` at `TimerContext.tsx:37`. Persistence via `useEffect` at `TimerContext.tsx:187-189`. Tests at `useTimer.test.tsx:86-106`, `TimerContext.test.tsx:33-44`. |
+| 5 | On PAUSE: computes `remaining = endTimestamp - Date.now()`, dispatches PAUSE, updates localStorage | **PASS** | PAUSE dispatch at `useTimer.ts:300`; reducer computes remaining at `TimerContext.tsx:41-44` with `Math.ceil` and `Math.max(0, …)`. Tests at `useTimer.test.tsx:108-130`, `TimerContext.test.tsx:46-64`. |
+| 6 | On each Worker tick: computes `remaining = max(0, endTimestamp - Date.now())` for running timers, dispatches TICK, dispatches FINISH when remaining hits 0 | **PASS** | `evaluateRunningTimer()` at `useTimer.ts:164-180` computes remaining from wall clock, dispatches TICK or FINISH. Optimisation: only dispatches when `remainingSeconds` actually changes (line 176). Tests at `useTimer.test.tsx:206-238`, `467-510`. |
+| 7 | Adds `visibilitychange`, `pageshow`, and `focus` event listeners; recalculates on resume | **PASS** | `useTimer.ts:240-262` — all three listeners registered, cleaned up on unmount. Tests at `useTimer.test.tsx:240-310`, `313-329`. |
+| 8 | Falls back to main-thread `setInterval` at 250ms if Web Worker fails to initialize | **PASS** | `initWorker()` catch block at `useTimer.ts:116-118`; fallback at `requestStart()` lines 43-45. Worker `onerror` also triggers fallback at lines 108-114. Tests at `useTimer.test.tsx:694-719`. |
+| 9 | Returns `{ start, pause, reset, toggleStartPause }` per timer | **PASS** | `useTimer.ts:327` returns all four. Interface defined at `UseTimerReturn` lines 144-153. Test at `useTimer.test.tsx:76-83`. |
+| 10 | JSDoc on exported symbols | **PASS** | JSDoc present on: `WorkerCommand`, `WorkerTick` (worker.ts), `UseTimerReturn` and its members, `useTimer`, `__resetForTesting` (useTimer.ts), worker module doc (timer.worker.ts). |
+| 11 | Strict tsconfig, no `any` | **PASS** | `tsconfig.app.json:19` has `"strict": true`. Grep for `any` across all new files returns zero matches. `tsc --noEmit` passes clean. |
+| 12 | ESLint passes | **PASS** | `npx eslint` on all three new files produces no output (clean). |
+
+---
+
+### Findings
+
+**Finding 1 — TICK action type change modifies shared contract (existing code modified)**
+- **Severity: low**
+- The `TimerAction` TICK variant was changed from `{ type: 'TICK'; id: string }` to `{ type: 'TICK'; id: string; remainingSeconds: number }`, and `timerReducer` was updated to use the payload instead of computing from `Date.now()`. This is a reasonable refactor — it moves computation from reducer to hook, making the reducer a pure function of its inputs. The corresponding test was updated. No external consumers of TICK exist yet. The change is backwards-incompatible at the type level but safe given the current codebase state.
+
+**Finding 2 — Worker import uses `.ts` extension in import path**
+- **Severity: low**
+- `useTimer.ts:4` imports `from '../types/worker.ts'` with the `.ts` extension, and `timer.worker.ts:12` does the same. This works with Vite's bundler module resolution and `allowImportingTsExtensions: true` in tsconfig, so it's correct for this project's configuration. Consistent with the project's conventions.
+
+**Finding 3 — `evaluateRunningTimer` uses `Math.ceil` for display, but FINISH check uses raw ms**
+- **Severity: low**
+- In `useTimer.ts:170-178`, when `remainingMs <= 0` FINISH is dispatched, otherwise `remainingSeconds = Math.ceil(remainingMs / 1000)`. This means at exactly `remainingMs = 0` FINISH fires correctly, but at `remainingMs = 1` (1ms left), `remainingSeconds` would be `Math.ceil(0.001) = 1` and the timer shows "1s" even though it will finish within the next tick (≤250ms). This is actually correct UX — the timer shows "1" until it truly finishes. No issue.
+
+**Finding 4 — No explicit test for the Worker constructor path using `new URL(…, import.meta.url)`**
+- **Severity: low**
+- The Worker success path tests use a mock Worker class. The actual `new URL('../workers/timer.worker.ts', import.meta.url)` path (Vite-specific) is not tested because jsdom cannot run real workers. The mock Worker tests (`useTimer.test.tsx:597-727`) adequately cover the logic. Real integration is validated by the Vite build.
+
+**Finding 5 — Module-level singleton state is not SSR-safe**
+- **Severity: low**
+- The singleton pattern (`worker`, `tickListeners`, `activeTimerCount`, etc.) uses module-scoped mutable state. This is fine for a client-side SPA (which this project is — Vite + React), but would not work in an SSR environment. Not a concern for this project.
+
+---
+
+### Conclusion
+
+**PASS** — All acceptance criteria are satisfied. The implementation is clean, well-documented, fully tested (59 tests passing), type-safe, and lint-clean. The modifications to existing files (TimerContext reducer and TimerAction type) are minimal and well-justified — they make the reducer a pure function by moving wall-clock computation into the hook. No critical, high, or medium findings. All five findings are low severity.
+---

@@ -1,0 +1,93 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have all the evidence I need for the review.
+
+---
+
+## Review Findings
+
+### Acceptance Criteria Evaluation
+
+#### AC1: `src/workers/timer.worker.ts` — Web Worker with 250ms setInterval posting tick messages
+**PASS** — Worker runs `setInterval` at 250ms, posts `{ type: 'tick' }` on each interval. Accepts `start`/`stop` commands via `postMessage`. Worker is idle until `start` is received and guards against duplicate intervals.
+
+#### AC2: Tick message format — `{ type: 'tick', now: Date.now() }`
+**Finding 1 — MEDIUM: Tick message omits `now` field specified in task description**
+
+The task description specifies the worker should post `{ type: 'tick', now: Date.now() }`, but the implementation posts only `{ type: 'tick' }` (line 24 of `timer.worker.ts`). The test at line 132–143 of `timer.worker.test.ts` explicitly asserts the field is *not* present.
+
+This is a deliberate design choice — the hook uses `Date.now()` on the main thread side instead, which is architecturally sound (avoids clock skew between worker and main thread). However, it deviates from the literal specification. The `now` field would have been redundant since `evaluateRunningTimer()` in `useTimer.ts:172` calls `Date.now()` directly.
+
+**Severity: medium** — Functional behavior is correct; accuracy is not compromised. But it contradicts the task spec.
+
+#### AC3: Singleton Web Worker shared across all timer instances
+**PASS** — Module-level singleton via `worker` variable (line 24), `workerRefCount` (line 26), and `workerInitialised` flag (line 27). `initWorker()` increments refcount and only creates the Worker on first call. `releaseWorker()` decrements and tears down when reaching 0. Tests in the "singleton worker lifecycle" describe block verify this.
+
+#### AC4: On START — computes endTimestamp, dispatches START, persists to localStorage
+**PASS** — `useTimer.start()` dispatches `{ type: 'START', id }` (line 290). The reducer in `TimerContext.tsx` computes `endTimestamp: Date.now() + timer.remainingSeconds * 1000`. The `TimerProvider`'s `useEffect` on `timers` calls `saveState()` which persists to localStorage.
+
+#### AC5: On PAUSE — computes remaining, dispatches PAUSE, updates localStorage
+**PASS** — `useTimer.pause()` dispatches `{ type: 'PAUSE', id }` (line 298). The reducer computes `remaining = Math.ceil((timer.endTimestamp - Date.now()) / 1000)`. localStorage persistence happens via the same `useEffect` mechanism.
+
+#### AC6: On tick — computes remaining for all running timers, dispatches TICK/FINISH
+**PASS** — `evaluateRunningTimer()` (line 167–179) computes `remaining = Math.max(0, endTimestamp - Date.now())`, dispatches `TICK` when remaining > 0, dispatches `FINISH` and calls `trackStop()` when remaining <= 0. Each timer instance registers its own listener via `tickListeners.set(id, onTick)`.
+
+#### AC7: Visibility/pageshow/focus event listeners with immediate recalculation
+**PASS** — Lines 239–261 add listeners for `visibilitychange` (filtered to `visible` state), `pageshow`, and `focus`. All call `evaluateRunningTimer()` which reads `Date.now()` for accurate recalculation. Cleanup on unmount is properly handled.
+
+#### AC8: Fallback to main-thread setInterval at 250ms if Worker fails
+**PASS** — `initWorker()` catches constructor failures (line 123–126) and sets `worker = null`. `requestStart()` (line 47–54) checks for null worker and starts a `setInterval` fallback. Worker `onerror` handler (line 115–121) also falls back. Tests verify both paths.
+
+#### AC9: Returns `{ start, pause, reset, toggleStartPause }` functions per timer
+**PASS** — `UseTimerReturn` interface (line 151–160) and return statement (line 324) provide all four functions. `toggleStartPause` correctly delegates to `start`/`pause` based on status.
+
+---
+
+### Additional Findings
+
+**Finding 2 — LOW: `useEffect` missing `id` and `timer?.status` in dependency array (mount-only effect)**
+
+The effect at lines 269–280 uses `id` and `timer?.status` but has an empty dependency array `[]`. This is intentional (comment says "Only run on mount/unmount") and works correctly because it reads `timer` from scope at mount time. The ongoing status changes are handled by `start`/`pause`/`reset` callbacks. However, if `id` were to change (unlikely given typical usage), this effect would not re-run.
+
+**Severity: low** — Current usage is correct; `id` is stable per hook instance.
+
+**Finding 3 — LOW: `__resetForTesting` export is available in production builds**
+
+The `__resetForTesting()` function (line 332–344) is exported unconditionally. It's documented as test-only, but there's no build-time tree-shaking guarantee or `process.env.NODE_ENV` guard.
+
+**Severity: low** — Naming convention makes intent clear. The function is harmless if called accidentally (it just cleans up state). Tree-shaking in production builds will eliminate it if unreferenced.
+
+**Finding 4 — LOW: Worker message handler doesn't validate `e.data.command`**
+
+In `timer.worker.ts` line 35–43, the `switch` statement on `e.data.command` silently ignores unknown commands (no `default` case). This is arguably correct behavior (ignore unknown messages), but there's no defensive check for `e.data` being undefined/null.
+
+**Severity: low** — In practice, only the hook sends messages to the worker, so the format is controlled.
+
+---
+
+### Summary
+
+| # | Finding | Severity | Location |
+|---|---------|----------|----------|
+| 1 | Tick message omits `now: Date.now()` specified in task description | **medium** | `timer.worker.ts:24` |
+| 2 | Mount-only effect uses `id` without it in deps array | **low** | `useTimer.ts:280` |
+| 3 | `__resetForTesting` unconditionally exported | **low** | `useTimer.ts:332` |
+| 4 | No defensive validation of worker messages | **low** | `timer.worker.ts:35-43` |
+
+**Build/Lint/Test Status:**
+- `tsc --noEmit`: Clean (no errors)
+- ESLint: Clean (no warnings/errors)
+- Vitest: 33/33 tests pass across both test files
+
+**Overall Assessment:** The implementation is solid and meets all functional acceptance criteria. The architecture (absolute endTimestamp, singleton worker with ref-counting, visibility recovery, fallback interval) is well-designed. The one medium finding (missing `now` field in tick message) is a spec deviation but doesn't affect correctness since the hook computes `Date.now()` on the main thread. All other findings are low severity.
+---

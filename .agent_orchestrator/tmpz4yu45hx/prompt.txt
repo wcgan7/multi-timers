@@ -1,0 +1,73 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Only include findings that represent actual issues requiring code changes.
+- EXCLUDE positive observations, praise, informational notes, and
+  intentional/documented design decisions that need no action.
+- If a finding is labeled 'positive', 'by design', or explicitly states
+  no change is needed, drop it.
+- Return an empty findings array if the review found no actionable issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+## Review Findings
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Verdict | Evidence |
+|---|-----------|---------|----------|
+| 1 | **Audio: Play alert sound when timer reaches 0 via Web Audio API** | **PASS** | `src/utils/alertSound.ts` generates a three-tone ascending beep (660→880→1100 Hz) using `OscillatorNode` + `GainNode`. No external audio files. |
+| 2 | **Audio autoplay after first user interaction** | **PASS** | `ensureResumed()` at `alertSound.ts:37-41` resumes suspended `AudioContext`. Lazy initialization means context is created on first `playAlertSound()` call, which happens after user has already tapped Start. |
+| 3 | **Visual: CSS animation with scale pulse + glow on finished ring** | **PASS** | `TimerRing.module.css:16-50` — `pulseScale` (1→1.06→1 scale) and `glowPulse` (2px→12px+24px drop-shadow with `currentColor`) both repeat infinitely at 1.5s. `TimerRing.tsx` conditionally applies `.ringFinished` + `.progressFinished` classes and sets inline `color` for `currentColor` to work. |
+| 4 | **Background resume: play alert when app resumes and finished state detected** | **PASS** | `useTimerAlert.ts:79-104` registers a `visibilitychange` listener. Uses `timersRef` (not stale closure) and `prevStatusRef` for edge detection. Also handles first-render reconciliation at lines 50-51 (timers reconciled to `finished` by `loadState` before mount). |
+| 5 | **Integrate into existing timer finish flow** | **PASS** | `useTimerAlert` hook is wired into `App.tsx:8` via `GlobalEffects`. It reads from `useTimerContext()` and detects `FINISH` dispatches reactively through status transition detection. |
+
+### Quality Checks
+
+| Check | Result |
+|-------|--------|
+| `tsc -b --noEmit` | **PASS** — no errors |
+| ESLint | **PASS** — 0 errors (1 warning for CSS file which is expected) |
+| Vitest | **PASS** — 129 tests, 9 suites, all passing |
+| Strict tsconfig (`strict: true`, no `any`) | **PASS** — confirmed in `tsconfig.app.json:19` |
+| No new dependencies | **PASS** — `package.json` unchanged |
+
+### Findings
+
+**No critical or high findings.**
+
+#### Finding 1 — LOW: `playAlertSound` error handling is fire-and-forget
+
+**File:** `src/utils/alertSound.ts:59-89`
+
+`playAlertSound()` returns `Promise<void>` and callers use `void playAlertSound()` (fire-and-forget). If `ctx.resume()` rejects or any Web Audio API method throws, the promise rejection is unhandled. In practice this is unlikely (Web Audio API calls are synchronous except `resume()`), and the function is designed to be best-effort, so this is acceptable. No action required — flagging for awareness.
+
+#### Finding 2 — LOW: `__resetAudioForTesting` gate uses `import.meta.env?.MODE`
+
+**File:** `src/utils/alertSound.ts:100-106`
+
+The optional chaining `import.meta.env?.MODE` is a safe guard for environments where `import.meta.env` may not exist. This function is test-only and gated behind a mode check, which Vite will dead-code-eliminate in production. Well done.
+
+#### Finding 3 — LOW: Visibility change handler edge detection only checks `prev !== 'finished'`
+
+**File:** `src/hooks/useTimerAlert.ts:89`
+
+The `visibilitychange` handler checks `prev !== undefined && prev !== 'finished'` but does not check `prev === undefined` (first render case). This is correct — the first-render case is handled by the `useEffect` at line 35, not the visibility handler. The two mechanisms cover distinct scenarios without overlap. No action needed.
+
+#### Finding 4 — LOW: CSS `drop-shadow` performance on low-end devices
+
+**File:** `src/components/TimerRing/TimerRing.module.css:40-50`
+
+The `glowPulse` animation uses dual `drop-shadow` filters (`12px` and `24px`) on every frame. On low-end mobile devices, animated `filter` properties can cause jank since they trigger paint on each frame. In practice this is mitigated by the animation only applying to finished timers (typically 1 ring at a time) and the SVG being small (~120px). No action required.
+
+### Summary
+
+The implementation is **clean, well-structured, and complete**. All five acceptance criteria are met with solid edge-case handling (background resume, page reload reconciliation, AudioContext suspension). Test coverage is thorough — 7 tests for `alertSound`, 9 tests for `useTimerAlert`, and 4 new tests for the `finished` prop on `TimerRing`. JSDoc is present on all exported symbols. README has been updated with comprehensive documentation of the completion alerts feature, including the architecture table. TypeScript compiles cleanly under strict mode with no `any` usage. No new dependencies were introduced.
+
+**Verdict: PASS — ready to merge.**
+---

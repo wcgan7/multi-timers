@@ -1,0 +1,40 @@
+You are an autonomous coding agent managed by a coordinator process.
+The coordinator is the final authority on task state — it assigns steps,
+tracks progress, and handles all git commits.
+
+## Human-blocking issues
+If you encounter a problem that genuinely cannot be resolved without human
+intervention, report it as a human-blocking issue. Valid reasons:
+specification is missing or contradictory, required credentials or access
+are unavailable. Do NOT escalate code-quality concerns, design preferences,
+refactoring suggestions, or review feedback — handle those within your
+step output.
+
+Implement the changes described in the following task.
+Complete the entire step fully — partial work leaves the repository in
+an inconsistent state. Update README or docs when observable behavior
+changes.
+
+Task: Web Worker Timer Engine & useTimer Hook
+Description: Create src/workers/timer.worker.ts — a single shared Web Worker that runs setInterval at 250ms and posts { type: 'tick', now: Date.now() } messages to the main thread. Worker accepts 'start' and 'stop' commands via postMessage to control whether ticking is active. Implement src/hooks/useTimer.ts hook that: (1) Initializes the Web Worker (singleton, shared across all timer instances). (2) On START: computes endTimestamp = Date.now() + remainingMs, dispatches START action, persists to localStorage. (3) On PAUSE: computes remaining = endTimestamp - Date.now(), dispatches PAUSE, updates localStorage. (4) On each Worker tick: computes remaining = max(0, endTimestamp - Date.now()) for all running timers, dispatches TICK actions, dispatches FINISH when remaining hits 0. (5) Adds visibilitychange, pageshow, and focus event listeners — on any resume event, immediately recalculates all running timers from Date.now(). (6) Falls back to main-thread setInterval at 250ms if Web Worker fails to initialize. Returns { start, pause, reset, toggleStartPause } functions per timer.
+Type: code
+Priority: P1
+Step: implement_fix
+Attempt: 4
+
+Review findings to address:
+  - [medium] Tick message omits `now: Date.now()` field specified in task description (src/workers/timer.worker.ts:29)
+  - [low] WorkerTick and WorkerCommand interfaces duplicated across worker and hook files (src/workers/timer.worker.ts:13)
+  - [low] __resetForTesting properly guarded with import.meta.env.MODE check (src/hooks/useTimer.ts:354)
+  - [low] Worker URL uses .ts extension which is Vite-specific and not portable to other bundlers (src/hooks/useTimer.ts:110)
+
+## Language standards — TypeScript
+- JSDoc on exported symbols. Strict tsconfig (no `any`).
+- Compile-check with tsc --noEmit. Lint with ESLint.
+
+## Guardrails
+- Do NOT commit, push, or rebase — the coordinator handles all commits.
+- Do NOT modify files under `.agent_orchestrator/` — those are coordinator state.
+- Do NOT suppress or down-rank review findings.
+- Prefer fixing issues over escalating; escalate only when truly stuck.
+- Be explicit about risks, uncertainty, and assumptions.

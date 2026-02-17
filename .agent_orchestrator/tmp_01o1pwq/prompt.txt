@@ -1,0 +1,35 @@
+You are a CI results classifier.
+
+Given the verification output below, respond with ONLY a JSON object:
+{"status": "pass|fail", "summary": "one-line summary of results"}
+
+Rules:
+- Use "fail" if ANY test, lint, or type-check command failed or was not found (e.g. missing ESLint, no test files, non-zero exit codes).
+- Use "pass" only if every check succeeded.
+
+Verification output:
+---
+## Verification Results — All Passing
+
+| Check | Result |
+|-------|--------|
+| **TypeScript (`tsc -b`)** | Clean — no type errors |
+| **ESLint** | Clean — no lint warnings or errors |
+| **Tests (`vitest run`)** | 59 tests passed across 4 test files (0 failures) |
+
+### Files under verification
+
+- **`src/workers/timer.worker.ts`** — Web Worker that runs `setInterval` at 250ms, posts `{ type: 'tick', now }` messages, and accepts `start`/`stop` commands via `postMessage`.
+- **`src/hooks/useTimer.ts`** — Hook that:
+  1. Initializes a singleton Web Worker (shared across all timer instances)
+  2. On START: dispatches START action (reducer computes `endTimestamp = Date.now() + remainingSeconds * 1000`)
+  3. On PAUSE: dispatches PAUSE action (reducer computes `remaining = endTimestamp - Date.now()`)
+  4. On each Worker tick: computes remaining for running timers, dispatches TICK/FINISH actions
+  5. Registers `visibilitychange`, `pageshow`, and `focus` event listeners for immediate recalculation
+  6. Falls back to main-thread `setInterval` at 250ms if Web Worker fails to initialize
+  7. Returns `{ start, pause, reset, toggleStartPause }` functions per timer
+
+### Note
+
+There are no dedicated unit tests for `useTimer.ts` or `timer.worker.ts` in the current test suite. The existing 59 tests cover `useLongPress`, `useTimerAnimation`, `TimerContext`, and `TimerRing`. The new files type-check and lint cleanly but are not yet exercised by tests. This is not a blocker but worth noting for future coverage.
+---

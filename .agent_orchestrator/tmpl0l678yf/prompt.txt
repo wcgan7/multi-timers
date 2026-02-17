@@ -1,0 +1,58 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+## Review Report
+
+### Verification Results
+
+| Check | Result |
+|---|---|
+| `tsc --noEmit` | PASS — no errors |
+| `vitest run` | PASS — 59 tests, 4 files, all passing |
+| `eslint .` | PASS — no warnings or errors |
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Status | Evidence |
+|---|---|---|---|
+| 1 | `timerReducer` handles START (sets endTimestamp from Date.now()+remaining) | **PASS** | `TimerContext.tsx:33-38` — computes `Date.now() + timer.remainingSeconds * 1000`, test at line 33-44 |
+| 2 | `timerReducer` handles PAUSE (computes remaining from endTimestamp-Date.now(), clears endTimestamp) | **PASS** | `TimerContext.tsx:40-50` — uses `Math.ceil((endTimestamp - Date.now()) / 1000)` with `Math.max(0, ...)` clamp, clears endTimestamp. Tests at lines 46-100 |
+| 3 | `timerReducer` handles RESET (restores full duration, status=idle) | **PASS** | `TimerContext.tsx:52-58` — sets remainingSeconds=durationSeconds, status='idle', endTimestamp=null. Test at line 102-117 |
+| 4 | `timerReducer` handles TICK (updates remainingSeconds) | **PASS** | `TimerContext.tsx:60-71` — recomputes from endTimestamp, no-op for non-running. Tests at lines 119-142 |
+| 5 | `timerReducer` handles FINISH (status=finished, remaining=0) | **PASS** | `TimerContext.tsx:72-78` — sets all three fields. Test at line 144-158 |
+| 6 | `timerReducer` handles UPDATE_SETTINGS (merges partial TimerConfig) | **PASS** | `TimerContext.tsx:80-90` — spread merge, syncs remaining when idle + duration changed. Tests at lines 160-203 |
+| 7 | `TimerProvider` wraps useReducer, initializes from 6 default presets | **PASS** | `TimerContext.tsx:187-188` — `useReducer(timerReducer, null, loadState)` with `createInitialState` producing 6 presets. Test at line 291-297 |
+| 8 | localStorage persistence on every state change | **PASS** | `TimerContext.tsx:190-192` — `useEffect(() => saveState(timers), [timers])`. Test at line 316-327 |
+| 9 | localStorage restoration with absolute timestamp reconciliation | **PASS** | `TimerContext.tsx:115-141` — `reconcileTimer` handles running timers with past/future endTimestamp. Paused timers with stale endTimestamp are cleaned. Tests at lines 213-261 and 329-371 |
+| 10 | `useTimerContext()` throws outside provider | **PASS** | `TimerContext.tsx:206-211` — null check + throw. Test at line 285-289 |
+| 11 | JSDoc on exported symbols | **PASS** | All exports have JSDoc: `timerReducer` (line 18-27), `TimerProvider` (line 181-186), `useTimerContext` (line 201-205), `createInitialState` (line 97), `reconcileTimer` (line 107-114) |
+| 12 | Strict tsconfig (no `any`) | **PASS** | `tsconfig.app.json` has `"strict": true`, and `tsc --noEmit` passes clean |
+| 13 | Compile-check with `tsc --noEmit` | **PASS** | Clean exit |
+| 14 | Lint with ESLint | **PASS** | Clean exit — `eslint.config.js` now exists with `@eslint/js` recommended + `typescript-eslint` recommended |
+
+### Previous Review Findings Re-evaluation
+
+| Finding | Severity | Resolution |
+|---|---|---|
+| No ESLint configuration in the project | low | **FIXED** — `eslint.config.js` added with `@eslint/js` + `typescript-eslint`. ESLint deps (`eslint`, `@eslint/js`, `typescript-eslint`) added to `package.json`. ESLint runs cleanly. |
+| PersistedTimer interface manually redeclares all TimerState fields | low | **N/A** — There is no `PersistedTimer` interface in the code. The implementation persists using `TimerState` directly (`saveState` serializes `TimerState[]`), so there is no field-drift risk. The original finding appears to have been based on an earlier revision. |
+| reconcileTimer only handles running timers | low | **FIXED** — `reconcileTimer` at lines 134-139 now explicitly handles paused timers with stale `endTimestamp` by clearing it. Test at line 242-253 verifies this. |
+| Math.round used instead of Math.ceil/Math.floor | low | **FIXED** — All ms-to-seconds conversions use `Math.ceil`: PAUSE (line 43), TICK (line 64), reconcileTimer (line 127). Test at line 66-82 explicitly verifies `14.6s → 15` behavior. |
+
+### New Findings
+
+No new findings. The implementation is clean, well-tested (24 dedicated tests for this module), type-safe, and all acceptance criteria are met. The ESLint configuration that was added is minimal and appropriate for the project.
+
+### Summary
+
+**Status: PASS** — All acceptance criteria are satisfied. All four previous review findings have been resolved. Type-checking, tests (59/59), and linting all pass cleanly. The implementation is ready for commit.
+---

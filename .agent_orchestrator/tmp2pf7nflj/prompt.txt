@@ -1,0 +1,89 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have a complete picture. Let me compile the review.
+
+---
+
+## Review: Web Worker Timer Engine & useTimer Hook
+
+### Summary
+
+All files compile cleanly (`tsc --noEmit` passes), ESLint reports zero errors, and all 34 tests pass across both test files. The implementation is well-structured with clear separation of concerns.
+
+---
+
+### Acceptance Criteria Evaluation
+
+#### 1. `src/workers/timer.worker.ts` — Web Worker running setInterval at 250ms posting `{ type: 'tick', now: Date.now() }`
+**PASS.** `timer.worker.ts:14-23` implements exactly this: `TICK_INTERVAL_MS = 250`, `setInterval` posts `{ type: 'tick', now: Date.now() }`. Tested in `timer.worker.test.ts` lines 51-66, 68-79.
+
+#### 2. Worker accepts 'start' and 'stop' commands via postMessage
+**PASS.** `timer.worker.ts:33-48` handles `{ command: 'start' }` and `{ command: 'stop' }` via `self.onmessage`. Invalid/missing messages are ignored safely (line 35). Tested in lines 81-96 (stop), 98-111 (idempotent start), 135-145 (stop no-op), 147-168 (invalid data).
+
+#### 3. Singleton Web Worker shared across all timer instances
+**PASS.** `useTimer.ts:16-19` declares module-scoped `worker`, `fallbackIntervalId`, `workerRefCount`, `workerInitialised`. `initWorker()` (line 95) only creates the Worker once (`if (workerInitialised) return`). Each `useTimer` mount increments `workerRefCount`, each unmount decrements via `releaseWorker()`. Tested in `useTimer.test.tsx:504-529` (multiple hook instances sharing lifecycle).
+
+#### 4. START: computes endTimestamp = Date.now() + remainingMs, dispatches START, persists to localStorage
+**PASS.** The `start` callback (`useTimer.ts:289-295`) dispatches `{ type: 'START', id }`. The reducer (`TimerContext.tsx:33-38`) computes `endTimestamp: Date.now() + timer.remainingSeconds * 1000`. Persistence happens via the `useEffect` in `TimerProvider` (line 187-189). Tested in `useTimer.test.tsx:85-106`.
+
+#### 5. PAUSE: computes remaining = endTimestamp - Date.now(), dispatches PAUSE, updates localStorage
+**PASS.** The `pause` callback (`useTimer.ts:297-303`) dispatches `{ type: 'PAUSE', id }`. The reducer (`TimerContext.tsx:40-50`) computes `remaining = Math.ceil((timer.endTimestamp - Date.now()) / 1000)` and clears `endTimestamp`. Tested in `useTimer.test.tsx:108-130`.
+
+#### 6. Worker tick: computes remaining = max(0, endTimestamp - Date.now()), dispatches TICK/FINISH
+**PASS.** `evaluateRunningTimer` (`useTimer.ts:164-180`) computes `remainingMs = Math.max(0, endTimestamp - Date.now())`, dispatches `FINISH` when `<= 0`, otherwise dispatches `TICK` with `remainingSeconds`. The TICK action was correctly refactored to accept `remainingSeconds` as a payload (diff shows `TimerAction` change at `timer.ts:31`), moving the computation to the hook. Tested in `useTimer.test.tsx:206-238` (FINISH) and `625-647` (Worker tick path).
+
+#### 7. visibilitychange, pageshow, and focus event listeners for recalculation
+**PASS.** `useTimer.ts:240-262` registers all three listeners. `visibilitychange` filters on `document.visibilityState === 'visible'` (line 248). All call `evaluateRunningTimer` for immediate recalculation. Cleanup is proper in the return function. Tested individually in lines 240-267 (visibility), 269-289 (pageshow), 291-311 (focus), 313-330 (cleanup), 406-439 (visibility finishing expired timer), 441-465 (hidden state ignored).
+
+#### 8. Falls back to main-thread setInterval at 250ms if Web Worker fails
+**PASS.** Two fallback paths: (a) Worker constructor throws → caught at `useTimer.ts:116-118`, sets `worker = null`; (b) Worker errors after creation → `onerror` handler at lines 108-114 terminates worker and starts fallback interval. `requestStart`/`requestStop` (lines 39-57) handle both Worker and fallback paths. Tested in `useTimer.test.tsx:649-674` (runtime error fallback) and all primary tests use the constructor-failure path.
+
+#### 9. Returns { start, pause, reset, toggleStartPause } per timer
+**PASS.** `useTimer.ts:327` returns `{ start, pause, reset, toggleStartPause }`. Interface defined at lines 144-153. Tested in `useTimer.test.tsx:76-83`.
+
+---
+
+### Findings
+
+#### 1. **[LOW]** TICK reducer change modifies pre-existing file behavior
+
+The TICK action in `TimerContext.tsx` was changed from computing `remainingSeconds` internally (from `endTimestamp`) to accepting it as a payload. The `TimerAction` type in `timer.ts` was updated accordingly. The `TimerContext.test.tsx` tests were updated to match. This is a valid architectural decision — moving the computation to the hook allows the `evaluateRunningTimer` helper to optimize renders by only dispatching when `remainingSeconds` actually changes (line 176). The change is backward-compatible since the hook is the only TICK dispatcher.
+
+**Evidence:** `timer.ts:31` diff: `{ type: 'TICK'; id: string }` → `{ type: 'TICK'; id: string; remainingSeconds: number }`. `TimerContext.tsx:64-67` diff removes internal computation. All 34 tests pass.
+
+#### 2. **[LOW]** Tick-rate render optimization is sound but undocumented in tests
+
+`evaluateRunningTimer` (line 176) skips TICK dispatch when `remainingSeconds` hasn't changed, meaning ~3 of 4 ticks at 250ms produce no state change (since display is in whole seconds). This is a good optimization, but there's no explicit test asserting that duplicate-second ticks are suppressed. The behavior is implicitly tested (tests don't assert on intermediate ticks within the same second), but an explicit test would strengthen coverage.
+
+**Evidence:** `useTimer.ts:176` — `if (remainingSeconds !== currentRemainingSeconds)`.
+
+#### 3. **[LOW]** `__resetForTesting` export gated on `import.meta.env.MODE`
+
+The test-only export at `useTimer.ts:354-355` is properly gated behind `import.meta.env.MODE !== 'production'`, which is the standard Vite pattern. The test file correctly wraps it with a null-check assertion at line 10-13. This is clean.
+
+#### 4. **[LOW]** Worker `now` field from tick message is unused
+
+The worker posts `{ type: 'tick', now: Date.now() }` but the `onmessage` handler in `useTimer.ts:105-107` ignores the `now` field and instead calls `broadcastTick()` which triggers listeners that call `Date.now()` themselves. This is actually correct behavior — using `Date.now()` at evaluation time is more accurate than using the worker's timestamp (which may be slightly stale by the time the message is processed). The `WorkerTick` type is still useful for type-safety of the message protocol.
+
+**Evidence:** `useTimer.ts:105` — `worker.onmessage = (_e: MessageEvent<WorkerTick>) => { broadcastTick(); }` — parameter prefixed with `_` indicating intentionally unused.
+
+#### 5. **[LOW]** `timerRef.current` is assigned during render (not in useEffect)
+
+`useTimer.ts:202` assigns `timerRef.current = timer` directly in the render body. This is a common React pattern for keeping refs in sync and is explicitly documented as acceptable in the React docs. Not a concern.
+
+---
+
+### Verdict
+
+**All acceptance criteria are met.** The implementation is clean, well-typed (strict tsconfig, no `any`), and thoroughly tested. TypeScript compilation passes, ESLint passes, and all 34 tests pass. The only modifications to pre-existing files (TICK action refactoring in `TimerContext.tsx`, `timer.ts`, and `TimerContext.test.tsx`) are well-motivated and backward-compatible. No critical, high, or medium findings. All findings are low severity (informational).
+---
