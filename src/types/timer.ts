@@ -23,11 +23,18 @@ export interface TimerState extends TimerConfig {
   endTimestamp: number | null;
 }
 
-/** Union of all actions that can be dispatched to the timer reducer. */
+/**
+ * Union of all actions that can be dispatched to the timer reducer.
+ *
+ * TICK carries a pre-computed `remainingSeconds` value calculated by the
+ * caller (typically {@link useTimer}) from `endTimestamp - Date.now()`.
+ * The reducer applies this value directly rather than recomputing it,
+ * keeping the reducer pure and time-independent.
+ */
 export type TimerAction =
   | { type: 'START'; id: string }
   | { type: 'PAUSE'; id: string }
   | { type: 'RESET'; id: string }
-  | { type: 'TICK'; id: string }
+  | { type: 'TICK'; id: string; remainingSeconds: number }
   | { type: 'FINISH'; id: string }
   | { type: 'UPDATE_SETTINGS'; id: string; settings: Partial<TimerConfig> };

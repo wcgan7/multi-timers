@@ -21,7 +21,7 @@ const STORAGE_KEY = 'milk-tea-timers';
  * - **START** – sets `endTimestamp` from `Date.now() + remainingSeconds * 1000`.
  * - **PAUSE** – computes `remainingSeconds` from `endTimestamp - Date.now()`, clears `endTimestamp`.
  * - **RESET** – restores full `durationSeconds` and sets status to `'idle'`.
- * - **TICK** – recomputes `remainingSeconds` from the absolute `endTimestamp`.
+ * - **TICK** – sets `remainingSeconds` from the action payload (computed by caller).
  * - **FINISH** – sets status to `'finished'` and `remainingSeconds` to `0`.
  * - **UPDATE_SETTINGS** – merges partial {@link TimerConfig}; syncs `remainingSeconds` when idle.
  */
@@ -61,12 +61,9 @@ function timerReducer(state: TimerState[], action: TimerAction): TimerState[] {
         if (timer.status !== 'running' || timer.endTimestamp === null) {
           return timer;
         }
-        const remaining = Math.ceil(
-          (timer.endTimestamp - Date.now()) / 1000,
-        );
         return {
           ...timer,
-          remainingSeconds: Math.max(0, remaining),
+          remainingSeconds: action.remainingSeconds,
         };
       }
       case 'FINISH': {

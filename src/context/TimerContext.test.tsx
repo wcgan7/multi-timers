@@ -116,27 +116,25 @@ describe('timerReducer', () => {
     expect(result[0].endTimestamp).toBeNull();
   });
 
-  it('TICK updates remainingSeconds from endTimestamp', () => {
+  it('TICK sets remainingSeconds from action payload', () => {
     const now = 1000000;
-    vi.spyOn(Date, 'now').mockReturnValue(now);
 
     const state = [
       makeTimer({
         id: 'a',
         status: 'running',
-        endTimestamp: now + 25400, // 25.4s -> ceil = 26
+        remainingSeconds: 30,
+        endTimestamp: now + 25400,
       }),
     ];
-    const result = timerReducer(state, { type: 'TICK', id: 'a' });
+    const result = timerReducer(state, { type: 'TICK', id: 'a', remainingSeconds: 26 });
 
     expect(result[0].remainingSeconds).toBe(26);
-
-    vi.restoreAllMocks();
   });
 
   it('TICK is a no-op for non-running timers', () => {
     const state = [makeTimer({ id: 'a', status: 'paused' })];
-    const result = timerReducer(state, { type: 'TICK', id: 'a' });
+    const result = timerReducer(state, { type: 'TICK', id: 'a', remainingSeconds: 50 });
 
     expect(result[0]).toBe(state[0]);
   });
