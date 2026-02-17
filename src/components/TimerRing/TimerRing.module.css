@@ -1,0 +1,12 @@
+.ring {
+  display: block;
+}
+
+.track {
+  stroke: currentColor;
+  opacity: 0.15;
+}
+
+.progress {
+  transition: stroke-dashoffset 0.1s linear;
+}
