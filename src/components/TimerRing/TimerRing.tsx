@@ -19,6 +19,12 @@ export interface TimerRingProps {
    * @defaultValue 8
    */
   strokeWidth?: number;
+  /**
+   * When `true`, applies a repeating scale-pulse and glow animation to
+   * attract attention for a finished timer.
+   * @defaultValue false
+   */
+  finished?: boolean;
 }
 
 /**
@@ -37,6 +43,7 @@ export function TimerRing({
   color,
   size = 120,
   strokeWidth = 8,
+  finished = false,
 }: TimerRingProps) {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -47,13 +54,22 @@ export function TimerRing({
 
   const center = size / 2;
 
+  const ringClass = finished
+    ? `${styles.ring} ${styles.ringFinished}`
+    : styles.ring;
+
+  const progressClass = finished
+    ? `${styles.progress} ${styles.progressFinished}`
+    : styles.progress;
+
   return (
     <svg
-      className={styles.ring}
+      className={ringClass}
       width={size}
       height={size}
       viewBox={`0 0 ${size} ${size}`}
       aria-hidden="true"
+      style={finished ? { color } : undefined}
     >
       {/* Background track */}
       <circle
@@ -67,7 +83,7 @@ export function TimerRing({
 
       {/* Foreground progress arc */}
       <circle
-        className={styles.progress}
+        className={progressClass}
         cx={center}
         cy={center}
         r={radius}

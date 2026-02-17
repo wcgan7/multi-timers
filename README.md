@@ -1,1 +1,54 @@
 # multi-timers
+
+A PWA for managing multiple tea brewing timers with accurate countdowns,
+visual progress rings, and audio/visual alerts on completion.
+
+## Features
+
+- **Multiple concurrent timers** — six preset tea types, each with an
+  independent countdown.
+- **Web Worker timing** — accurate wall-clock countdowns that survive tab
+  switches and device sleep, with a main-thread fallback.
+- **SVG progress ring** — smooth 60 fps animation via `requestAnimationFrame`
+  interpolation between Worker ticks.
+- **Screen Wake Lock** — keeps the display on while any timer is running
+  (browsers supporting the Wake Lock API).
+- **Completion alerts**
+  - *Audio*: A short three-tone ascending beep generated via the Web Audio
+    API (no external audio files). Plays automatically when a timer reaches
+    zero — autoplay is permitted because the user has already interacted
+    with the page (tapping Start).
+  - *Visual*: The finished timer's ring pulses (scale) and glows (drop-shadow)
+    in a repeating CSS animation to attract attention.
+  - *Background resume*: If a timer expired while the app was
+    suspended/backgrounded, the alert sound plays immediately when the app
+    returns to the foreground and the finished state is detected. This also
+    covers full page reloads — timers reconciled to `finished` on load
+    trigger the alert on first render.
+- **localStorage persistence** — timer state is saved on every change and
+  reconciled on reload so timers survive page refreshes.
+- **Long-press gesture** — detected via pointer events for future settings
+  access.
+
+## Development
+
+```bash
+npm install
+npm run dev          # Start Vite dev server
+npm run build        # Type-check (tsc) + production build
+npm run lint         # ESLint
+npm test             # Run tests once (Vitest)
+npm run test:watch   # Watch mode
+```
+
+## Architecture
+
+| Layer | File(s) | Purpose |
+|---|---|---|
+| State | `src/context/TimerContext.tsx`, `src/types/timer.ts` | React Context + useReducer, localStorage persistence |
+| Timing | `src/hooks/useTimer.ts`, `src/workers/timer.worker.ts` | Singleton Web Worker (250 ms tick), visibility recovery |
+| Animation | `src/hooks/useTimerAnimation.ts` | 60 fps rAF interpolation for smooth ring drain |
+| Ring | `src/components/TimerRing/` | Pure SVG ring with progress + finished animation |
+| Alerts | `src/hooks/useTimerAlert.ts`, `src/utils/alertSound.ts` | Audio (Web Audio API) + visual alerts on timer finish |
+| Wake Lock | `src/hooks/useWakeLock.ts` | Screen Wake Lock management |
+| Gestures | `src/hooks/useLongPress.ts` | Long-press detection via pointer events |

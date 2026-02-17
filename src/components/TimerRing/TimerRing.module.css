@@ -10,3 +10,41 @@
 .progress {
   transition: stroke-dashoffset 0.1s linear;
 }
+
+/* --- Finished state: repeating pulse + glow animation --- */
+
+.ringFinished {
+  animation: pulseScale 1.5s ease-in-out infinite;
+}
+
+.progressFinished {
+  animation: glowPulse 1.5s ease-in-out infinite;
+  transition: none;
+}
+
+@keyframes pulseScale {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+/*
+ * glowPulse uses `currentColor` which is set via an inline `style={{ color }}`
+ * on the parent <svg> element when `finished=true` (see TimerRing.tsx).
+ * This ensures the glow matches the timer's accent color.
+ */
+@keyframes glowPulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 2px currentColor);
+    opacity: 1;
+  }
+  50% {
+    filter: drop-shadow(0 0 12px currentColor) drop-shadow(0 0 24px currentColor);
+    opacity: 0.85;
+  }
+}

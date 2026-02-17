@@ -162,4 +162,42 @@ describe('TimerRing', () => {
     expect(track.getAttribute('fill')).toBe('none');
     expect(progress.getAttribute('fill')).toBe('none');
   });
+
+  it('does not apply finished CSS classes by default', () => {
+    const { container } = render(
+      <TimerRing progress={0} color="#000" />,
+    );
+    const { svg, progress } = getCircles(container);
+
+    expect(svg.className.baseVal).not.toContain('ringFinished');
+    expect(progress.getAttribute('class')).not.toContain('progressFinished');
+  });
+
+  it('applies finished CSS classes when finished=true', () => {
+    const { container } = render(
+      <TimerRing progress={0} color="#f00" finished />,
+    );
+    const { svg, progress } = getCircles(container);
+
+    expect(svg.className.baseVal).toContain('ringFinished');
+    expect(progress.getAttribute('class')).toContain('progressFinished');
+  });
+
+  it('sets inline color style on SVG when finished=true', () => {
+    const { container } = render(
+      <TimerRing progress={0} color="#ff0000" finished />,
+    );
+    const { svg } = getCircles(container);
+
+    expect(svg.style.color).toBeTruthy();
+  });
+
+  it('does not set inline color style when finished=false', () => {
+    const { container } = render(
+      <TimerRing progress={0} color="#ff0000" />,
+    );
+    const { svg } = getCircles(container);
+
+    expect(svg.style.color).toBe('');
+  });
 });
