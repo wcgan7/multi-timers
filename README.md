@@ -29,6 +29,8 @@ visual progress rings, and audio/visual alerts on completion.
   reconciled on reload so timers survive page refreshes.
 - **Long-press gesture** — detected via pointer events for future settings
   access.
+- **PWA support** — installable as a standalone app with offline caching via
+  `vite-plugin-pwa`. The viewport disables user scaling for tablet kiosk use.
 
 ## Layout
 
@@ -63,6 +65,7 @@ npm run test:watch   # Watch mode
 
 | Layer | File(s) | Purpose |
 |---|---|---|
+| App Shell | `src/App.tsx`, `src/App.module.css`, `src/main.tsx` | Root layout, global styles (warm/dark theme), PWA service worker registration |
 | State | `src/context/TimerContext.tsx`, `src/types/timer.ts` | React Context + useReducer, localStorage persistence |
 | Timing | `src/hooks/useTimer.ts`, `src/workers/timer.worker.ts` | Singleton Web Worker (250 ms tick), visibility recovery |
 | Animation | `src/hooks/useTimerAnimation.ts` | 60 fps rAF interpolation for smooth ring drain |
