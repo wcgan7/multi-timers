@@ -3,7 +3,14 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
+// vitest 2.x bundles vite 5.x types that conflict with vite 6.x,
+// so the `test` property is not recognized without a type assertion.
+// Upgrade vitest to v3+ to remove this workaround.
 export default defineConfig({
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test-setup.ts'],
+  },
   plugins: [
     react(),
     VitePWA({
@@ -48,4 +55,5 @@ export default defineConfig({
       },
     }),
   ],
-})
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+} as any)

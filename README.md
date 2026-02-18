@@ -51,7 +51,7 @@ Each timer cell maintains a square aspect ratio. The grid is horizontally center
 ## Components
 
 - **TimerGrid** — Responsive CSS Grid container that reads timers from context and renders a `TimerCell` for each.
-- **TimerCell** — Individual timer display (placeholder; to be expanded with ring, controls, and labels).
+- **TimerCell** — Interactive timer cell: click toggles start/pause, double-click resets. Displays label and formatted remaining time.
 - **TimerRing** — SVG ring component that visualises countdown progress.
 
 ## Development
@@ -78,3 +78,32 @@ npm run test:watch   # Watch mode
 | Alerts | `src/hooks/useTimerAlert.ts`, `src/utils/alertSound.ts` | Audio (Web Audio API) + visual alerts on timer finish |
 | Wake Lock | `src/hooks/useWakeLock.ts` | Screen Wake Lock management |
 | Gestures | `src/hooks/useLongPress.ts` | Long-press detection via pointer events |
+
+## Testing
+
+Tests use **Vitest** with **jsdom** environment and **React Testing Library**.
+Configuration is in `vite.config.ts` under the `test` key. A global setup
+file (`src/test-setup.ts`) imports `@testing-library/jest-dom/vitest` to
+provide custom DOM matchers (e.g. `toBeInTheDocument`).
+
+```bash
+npm test             # Run all tests once
+npm run test:watch   # Watch mode
+```
+
+### Test coverage
+
+| Area | Test file | What's tested |
+|---|---|---|
+| `timerReducer` | `src/context/TimerContext.test.tsx` | All action types (START, PAUSE, RESET, TICK, FINISH, UPDATE\_SETTINGS), non-matching id pass-through, reconciliation, persistence |
+| `formatTime` | `src/utils/formatTime.test.ts` | Edge cases: 0s, 59s, 60s, large values, two-digit padding, negative input, typical tea durations |
+| `TimerCell` | `src/components/TimerCell/TimerCell.test.tsx` | Rendering (label, color, testid, formatted time), all status variants, click to start, click to pause, double-click to reset |
+| `useTimer` | `src/hooks/useTimer.test.tsx` | Fake timers, start/pause/reset/toggle, timing accuracy, tick suppression, visibility recovery, Worker lifecycle |
+| `TimerRing` | `src/components/TimerRing/TimerRing.test.tsx` | SVG ring rendering and progress visualisation |
+| `TimerGrid` | `src/components/TimerGrid/TimerGrid.test.tsx` | Grid layout and timer rendering |
+| `useTimerAlert` | `src/hooks/useTimerAlert.test.tsx` | Audio/visual alert triggers |
+| `useTimerAnimation` | `src/hooks/useTimerAnimation.test.ts` | rAF-based animation interpolation |
+| `useWakeLock` | `src/hooks/useWakeLock.test.tsx` | Wake Lock API management |
+| `useLongPress` | `src/hooks/useLongPress.test.ts` | Long-press gesture detection |
+| `alertSound` | `src/utils/alertSound.test.ts` | Web Audio API sound generation |
+| `timer.worker` | `src/workers/timer.worker.test.ts` | Worker message handling |
