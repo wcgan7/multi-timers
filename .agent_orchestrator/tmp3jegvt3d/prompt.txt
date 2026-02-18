@@ -1,0 +1,274 @@
+You are an autonomous coding agent managed by a coordinator process.
+The coordinator is the final authority on task state — it assigns steps,
+tracks progress, and handles all git commits.
+
+## Human-blocking issues
+If you encounter a problem that genuinely cannot be resolved without human
+intervention, report it as a human-blocking issue. Valid reasons:
+specification is missing or contradictory, required credentials or access
+are unavailable. Do NOT escalate code-quality concerns, design preferences,
+refactoring suggestions, or review feedback — handle those within your
+step output.
+
+Create a scoped, independently testable plan for the following task.
+Describe a coherent technical approach. Do not assume infrastructure or
+services that are not already present. Planning does not modify
+repository code.
+
+Task: First Plan
+Description: I am working in a milk tea business. I need to brew many different types of tea each with different duration. I would like to create a multi timer web app which uses a very simple interface. basically having say 3 by 2 layout of timers by default. each timer should be very visually pleasing (thinking of a circle format) with a label and digital counting down. one click to start, one click to pause, double click to reset. right click or hold click to adjust, something like that. please plan how to do this in this fresh and empty repo.
+Type: plan
+Priority: P2
+Step: plan_refine
+
+## Base plan
+I now have full context. The repo is blank (only a README.md) and there's an existing analyze-step plan that I can refine. Let me produce the final plan.
+
+# Plan: Multi-Timer Web App for Milk Tea Business
+
+## Overview
+
+A visually pleasing multi-timer web app with a 3×2 grid of circular countdown timers, designed for daily tea-brewing operations in a milk tea shop. Each timer displays a labeled SVG ring with a digital countdown. Interactions: single click to start/pause, double-click to reset, right-click or long-press to adjust settings.
+
+## Repo Starting State
+
+The repository contains only `README.md`. There is no package.json, no framework, no source code. Everything must be scaffolded from scratch.
+
+## Tech Stack
+
+| Concern | Choice | Rationale |
+|---|---|---|
+| Framework | React 19 + TypeScript | Rich SVG/hook ecosystem, strong typing |
+| Build Tool | Vite 6 | Fast HMR, zero-config CSS Modules, PWA plugin |
+| Styling | CSS Modules | Scoped styles, zero runtime cost, good for SVG animation |
+| Circular Timers | Custom SVG (`stroke-dasharray` / `stroke-dashoffset`) | Lightweight, resolution-independent, full control |
+| Timer Engine | `setInterval` (100ms) + absolute timestamps | Accurate, handles background tabs |
+| State Management | `useReducer` + React Context | Zero-dependency, fits flat component tree |
+| PWA | `vite-plugin-pwa` | Offline-capable, installable to tablet home screen |
+| Testing | Vitest + React Testing Library | Vite-native, fast |
+
+**Production dependencies**: `react`, `react-dom` only. All timer logic, SVG rendering, gesture handling, and layout use standard web APIs and React hooks.
+
+## Project Structure
+
+```
+/
+├── index.html
+├── package.json
+├── tsconfig.json
+├── tsconfig.app.json
+├── tsconfig.node.json
+├── vite.config.ts
+├── public/
+│   └── favicon.svg
+└── src/
+    ├── main.tsx                         # Entry point, PWA registration
+    ├── App.tsx                          # Root: provides TimerContext, renders TimerGrid
+    ├── App.module.css                   # Global layout, body styles
+    ├── types/
+    │   └── timer.ts                     # TimerState, TimerConfig, TimerAction
+    ├── data/
+    │   └── presets.ts                   # Default tea presets (name, duration, color)
+    ├── context/
+    │   └── TimerContext.tsx             # useReducer + Context provider & consumer hook
+    ├── hooks/
+    │   ├── useTimer.ts                  # Core timer logic (start/pause/reset, timestamps)
+    │   ├── useTimerAnimation.ts         # rAF loop for smooth SVG ring interpolation
+    │   └── useLongPress.ts             # Long-press detection for mobile settings trigger
+    ├── components/
+    │   ├── TimerGrid/
+    │   │   ├── TimerGrid.tsx           # CSS Grid container (3×2, responsive)
+    │   │   └── TimerGrid.module.css
+    │   ├── TimerCell/
+    │   │   ├── TimerCell.tsx           # Single timer: ring + label + countdown + interactions
+    │   │   └── TimerCell.module.css
+    │   ├── TimerRing/
+    │   │   ├── TimerRing.tsx           # Pure SVG circle (background track + progress arc)
+    │   │   └── TimerRing.module.css
+    │   └── SettingsModal/
+    │       ├── SettingsModal.tsx        # Popover for adjusting label, duration, color
+    │       └── SettingsModal.module.css
+    └── utils/
+        └── formatTime.ts               # mm:ss formatting helper
+```
+
+## Core Types
+
+```typescript
+interface TimerConfig {
+  id: string;
+  label: string;           // e.g. "Oolong", "Black Tea"
+  durationSeconds: number; // total brew time
+  color: string;           // ring color, e.g. "#8B4513"
+}
+
+interface TimerState extends TimerConfig {
+  status: 'idle' | 'running' | 'paused' | 'finished';
+  remainingSeconds: number;
+  endTimestamp: number | null; // absolute ms when timer will reach 0
+}
+
+type TimerAction =
+  | { type: 'START'; id: string }
+  | { type: 'PAUSE'; id: string }
+  | { type: 'RESET'; id: string }
+  | { type: 'TICK'; id: string; remaining: number }
+  | { type: 'FINISH'; id: string }
+  | { type: 'UPDATE_SETTINGS'; id: string; settings: Partial<TimerConfig> };
+```
+
+## Default Tea Presets
+
+Six presets populate the default 3×2 grid:
+
+| Label | Duration | Color |
+|---|---|---|
+| Black Tea | 3:00 | `#1a1a2e` |
+| Green Tea | 2:00 | `#2d6a4f` |
+| Oolong Tea | 4:00 | `#8B4513` |
+| Jasmine Tea | 2:30 | `#f4a261` |
+| Earl Grey | 3:30 | `#4a4e69` |
+| Matcha | 1:30 | `#588157` |
+
+## Implementation Steps
+
+### Step 1: Project Scaffolding
+- Initialize Vite + React + TypeScript project
+- Configure `tsconfig.json` with strict mode
+- Install dev dependencies: `vite-plugin-pwa`, `vitest`, `@testing-library/react`, `jsdom`
+- Configure `vite.config.ts` with React plugin and PWA plugin
+- Create directory structure (`src/types/`, `src/hooks/`, `src/components/`, etc.)
+
+### Step 2: TypeScript Types & Default Preset Data
+- Define `TimerConfig`, `TimerState`, `TimerAction` types in `src/types/timer.ts`
+- Create `src/data/presets.ts` with 6 default tea presets (name, duration, color)
+- Create `src/utils/formatTime.ts` (converts seconds to `mm:ss` string)
+
+### Step 3: Timer State Management (Context + Reducer)
+- Implement `timerReducer` handling all `TimerAction` cases in `src/context/TimerContext.tsx`
+- Create `TimerProvider` component wrapping `useReducer` — initializes state from the 6 presets
+- Export `useTimerContext()` custom hook for consuming components
+- Persist timer configurations to `localStorage` so customized labels/durations survive page reloads
+
+### Step 4: Core Timer Hook (`useTimer`)
+- Implement `useTimer(timerId)` in `src/hooks/useTimer.ts`
+- On START: record `endTimestamp = Date.now() + remainingMs`
+- On PAUSE: capture `remaining = endTimestamp - Date.now()`, clear `endTimestamp`
+- Run `setInterval` at 100ms; each tick computes `remaining = max(0, endTimestamp - now)`
+- Dispatch `TICK` action with updated remaining seconds
+- Dispatch `FINISH` when remaining hits 0
+- Add `visibilitychange` listener to force-recalculate on tab focus (handles browser throttling)
+
+### Step 5: Ring Animation Hook (`useTimerAnimation`)
+- Implement `useTimerAnimation(remaining, duration)` in `src/hooks/useTimerAnimation.ts`
+- Use `requestAnimationFrame` loop to interpolate progress between second boundaries
+- Return a `progress` float (0.0–1.0) that updates at 60fps for smooth ring drain
+- Clean up rAF on unmount
+
+### Step 6: SVG Timer Ring Component
+- Build `TimerRing` in `src/components/TimerRing/TimerRing.tsx`
+- Render an SVG `<circle>` background track and a progress `<circle>` arc
+- Progress arc uses `stroke-dasharray={circumference}` and `stroke-dashoffset={circumference * (1 - progress)}`
+- Accept props: `progress`, `color`, `size`, `strokeWidth`
+- Apply `strokeLinecap="round"` and `transform="rotate(-90)"` for top-start rendering
+
+### Step 7: Timer Cell Component (Single Timer)
+- Build `TimerCell` in `src/components/TimerCell/TimerCell.tsx`
+- Compose `TimerRing` + centered label text + digital `mm:ss` countdown
+- Wire interaction handlers:
+  - **Single click** → dispatch `START` (if idle/paused) or `PAUSE` (if running)
+  - **Double click** → dispatch `RESET` (restore to full duration)
+  - **Right-click** (desktop) → `preventDefault`, open `SettingsModal`
+  - **Long-press** (mobile) → open `SettingsModal` via `useLongPress` hook
+- Visual states: idle (dimmed ring), running (animated ring draining), paused (pulsing ring), finished (ring empty + flash/glow animation)
+
+### Step 8: Long-Press Hook (`useLongPress`)
+- Implement in `src/hooks/useLongPress.ts`
+- Track `pointerdown` / `pointerup` with a 500ms threshold
+- Cancel on `pointermove` beyond a small tolerance (prevents accidental triggers during scroll)
+- Return `onPointerDown`, `onPointerUp`, `onPointerMove` handlers
+
+### Step 9: Settings Modal (Popover)
+- Build `SettingsModal` in `src/components/SettingsModal/`
+- Anchored popover near the timer that triggered it (not a full-screen modal)
+- Fields: label (text input), duration (minutes:seconds as two number inputs), color (small palette of preset colors)
+- "Apply" saves to context and localStorage, "Cancel" dismisses
+- Dismiss on click-outside or Escape key
+
+### Step 10: Timer Grid Layout
+- Build `TimerGrid` in `src/components/TimerGrid/TimerGrid.tsx`
+- CSS Grid: `grid-template-columns: repeat(3, 1fr)` with `gap`
+- Responsive: collapse to 2×3 on narrow screens (`@media (max-width: 768px)` → 2 columns), 1×6 on very narrow (`max-width: 480px`)
+- Each cell is a square using `aspect-ratio: 1`
+
+### Step 11: App Shell & Entry Point
+- `App.tsx`: wrap `TimerProvider` around `TimerGrid`
+- `main.tsx`: render `App`, register PWA service worker
+- `index.html`: set viewport meta, theme-color meta, app title "Milk Tea Timers"
+- Global styles in `App.module.css`: dark/warm background, system font stack, centered layout
+
+### Step 12: PWA Configuration
+- Configure `vite-plugin-pwa` in `vite.config.ts` with:
+  - `registerType: 'autoUpdate'`
+  - Manifest: name, short_name, theme_color, background_color, display: standalone
+  - SVG-based icon placeholders
+- Precache all static assets automatically (Workbox `generateSW` strategy)
+
+### Step 13: Completion Sound/Alert
+- Play a short audio alert when a timer finishes (using `Audio` API with a bundled sound)
+- Visual flash on the finished timer ring (CSS animation: scale pulse + glow)
+
+### Step 14: Testing
+- Unit tests for `timerReducer` (all action types)
+- Unit tests for `formatTime` utility
+- Component tests for `TimerCell` (click → start, click → pause, double-click → reset)
+- Hook tests for `useTimer` (timing accuracy with fake timers)
+
+## Interaction Design Summary
+
+| Gesture | Desktop | Mobile/Tablet | Action |
+|---|---|---|---|
+| Single tap/click | Left click | Tap | Start (if idle/paused) or Pause (if running) |
+| Double tap/click | Double left-click | Double tap | Reset to full duration |
+| Adjust settings | Right-click | Long-press (500ms) | Open settings popover |
+
+## Visual Design Direction
+
+- **Warm, inviting palette** — earthy tones (browns, greens, ambers) matching tea aesthetics
+- **Circular timers** — large SVG rings with thick strokes, each tea type having a distinct color
+- **Clean typography** — large digital countdown centered inside the ring, tea label above or below
+- **Subtle animations** — smooth ring drain, gentle pulse on pause, attention-grabbing flash on completion
+- **Dark or warm-toned background** — makes the colored rings pop, reduces eye strain in a shop environment
+
+## Key Architectural Decisions
+
+1. **Absolute timestamps over interval counting**: Prevents drift; survives browser throttling in background tabs.
+2. **Custom SVG over library**: Own implementation gives full control over ring aesthetics with minimal code.
+3. **CSS Modules over Tailwind**: The app is primarily custom SVG/animation work where utility classes provide little value. CSS Modules keep styles colocated and scoped with zero overhead.
+4. **No external state library**: `useReducer` + Context is sufficient for an array of 6 timer objects with simple CRUD-like actions.
+5. **PWA from day one**: The app will run on a tablet in a tea shop — offline support and "install to home screen" are essential, not nice-to-haves.
+6. **localStorage persistence**: Timer configurations (labels, durations, colors) persist across sessions so staff don't need to reconfigure after a page refresh or device restart.
+
+## Risks & Assumptions
+
+- **Assumption**: The app runs on a modern browser (Chrome/Safari on tablet). No IE11 or legacy browser support needed.
+- **Assumption**: Audio autoplay is allowed after first user interaction (browsers block autoplay before interaction). The first tap to start a timer counts as user interaction, enabling audio for subsequent completions.
+- **Risk**: `requestAnimationFrame` is throttled to ~1fps when the page is in background. Mitigated by the absolute-timestamp architecture — visual state corrects instantly on tab focus.
+- **Risk**: Right-click on mobile doesn't exist natively. Mitigated by the long-press alternative using Pointer Events API.
+- **Assumption**: Six timers is the default. The architecture supports adding/removing timers in the future but that is not in scope for v1.
+- **Risk**: Double-click conflicts with single-click — mitigated by a short delay (~250ms) before executing single-click action, only if no second click arrives. Standard pattern for disambiguating click vs. double-click.
+
+## Feedback to address
+does this work when the browser is not the active window or app? especially on ipad
+
+## Planning output requirements
+- Return only the final plan body.
+- Do not include prefaces, tool logs, or follow-up questions.
+- For refinements, return the full rewritten plan, not just a change summary.
+
+## Guardrails
+- Do NOT commit, push, or rebase — the coordinator handles all commits.
+- Do NOT modify files under `.agent_orchestrator/` — those are coordinator state.
+- Do NOT suppress or down-rank review findings.
+- Prefer fixing issues over escalating; escalate only when truly stuck.
+- Be explicit about risks, uncertainty, and assumptions.

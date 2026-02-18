@@ -1,0 +1,74 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have all the information needed for a comprehensive review.
+
+---
+
+## Review Findings — Settings Modal (Popover)
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Verdict | Evidence |
+|---|-----------|---------|----------|
+| 1 | **Label — text input for tea name** | **PASS** | `SettingsModal.tsx:349-373` — text input with id, label, maxLength, validation for empty/whitespace. |
+| 2 | **Duration — minutes and seconds as two separate number inputs** | **PASS** | `SettingsModal.tsx:376-429` — separate `min`/`sec` inputs with clamping (0-99 min, 0-59 sec), non-numeric handling. |
+| 3 | **Color — small palette of preset color swatches (6 default + extras)** | **PASS** | `SettingsModal.tsx:39-65` — 6 preset colors from `DEFAULT_PRESETS` + 3 extras (Red, Steel Blue, Purple) = 9 swatches. Dedup by lowercase hex. |
+| 4 | **Apply button dispatches UPDATE_SETTINGS to context** | **PASS** | `SettingsModal.tsx:235-263` — `handleApply` dispatches `{ type: 'UPDATE_SETTINGS', id, settings }`. Context reducer persists to localStorage via `useEffect` in `TimerContext.tsx`. |
+| 5 | **Cancel button dismisses without saving** | **PASS** | `SettingsModal.tsx:457-461` — Cancel calls `onCloseRef.current()` without dispatching. |
+| 6 | **Click-outside dismisses** | **PASS** | `SettingsModal.tsx:328-333` — transparent overlay with `onClick` calling `onCloseRef.current()`. |
+| 7 | **Escape key dismisses** | **PASS** | `SettingsModal.tsx:192-195` — document-level keydown listener checks `e.key === 'Escape'`. |
+| 8 | **Anchored popover (not full-screen modal)** | **PASS** | `SettingsModal.tsx:138-163` — `computePosition` uses `anchorRect` to position below/above the trigger. CSS `.popover` is `position: fixed; width: 260px`. |
+| 9 | **Viewport bounds clamping** | **PASS** | `SettingsModal.tsx:152-160` — clamps horizontally and vertically with `Math.max/Math.min` and 8px margin. Flips above if bottom-overflow. |
+| 10 | **Persists to localStorage** | **PASS** | `TimerContext.tsx` `saveState` runs on every state change via `useEffect`. `UPDATE_SETTINGS` triggers a state change → automatic persistence. |
+
+### Findings
+
+**1. ESLint does not lint CSS files** — Severity: **low**
+
+ESLint config only covers JS/TS. The `theme.css` warning (`File ignored because no matching configuration was supplied`) confirms CSS is not linted. This is expected for the current ESLint setup and is not a defect in the component.
+
+**2. No `any` types present — strict TypeScript compliance** — Severity: **N/A (positive)**
+
+`tsc --noEmit` passes cleanly. All types are explicit. No use of `any`. The `tsconfig.app.json` inherits strict settings. ESLint passes with zero errors on all SettingsModal files.
+
+**3. All 89 tests pass, including 27 SettingsModal-specific tests** — Severity: **N/A (positive)**
+
+Test coverage includes: rendering, dismissal (Cancel, overlay, Escape), validation (empty label, whitespace, zero duration), apply flow, color selection, input clamping, and accessibility (dialog role, aria-invalid, aria-describedby, role="alert", radiogroup, roving tabindex).
+
+**4. `theme.css` imported in `main.tsx` — global side effect** — Severity: **low**
+
+`main.tsx` now imports `./theme.css` to provide CSS custom properties. This is the correct pattern for global theme tokens. The CSS module `SettingsModal.module.css` references these via `var(--token, fallback)` with hardcoded fallbacks, so the component degrades gracefully even if theme.css is absent.
+
+**5. Focus trap implementation uses document-level keydown** — Severity: **low**
+
+The focus trap (`SettingsModal.tsx:188-231`) attaches to `document` rather than the popover element. This works correctly because the overlay prevents interaction with background elements. However, if multiple popovers were ever open simultaneously, the listeners would conflict. For the current single-popover design, this is fine.
+
+**6. `computePosition` dependency array is empty** — Severity: **low**
+
+`useCallback(() => { ... }, [])` at line 138 captures `anchorRectRef` and `popoverRef` by ref, which is intentional and correct. The separate `useLayoutEffect` at line 181-183 triggers recomputation when `anchorRect` prop changes. This is a sound pattern — no stale closure issue.
+
+**7. JSDoc coverage on exported symbols** — Severity: **N/A (positive)**
+
+All exported symbols have JSDoc: `SettingsModal` component, `SettingsModalProps`, `AnchorRect`, and the barrel export in `index.ts`. Internal helpers (`normalizeHex`, `handleApply`, etc.) are appropriately documented with inline comments.
+
+### Summary
+
+**All acceptance criteria are satisfied.** The implementation is well-structured with:
+- Clean separation of concerns (positioning, validation, state, dismissal)
+- Proper accessibility (dialog role, radiogroup with roving tabindex, aria-invalid, role="alert")
+- Robust input handling (clamping, non-numeric fallback, Enter prevention in number fields)
+- Viewport-aware positioning with resize/scroll listeners
+- No TypeScript errors, no ESLint errors, all 89 tests pass
+
+No critical, high, or medium severity findings. The low-severity items noted above are informational and do not require action.
+---

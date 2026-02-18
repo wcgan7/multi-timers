@@ -1,0 +1,41 @@
+version: 3
+plan_refine_jobs:
+- id: prj-d2b941ab60
+  task_id: task-e144a98851
+  base_revision_id: pr-7530278860
+  status: failed
+  created_at: '2026-02-16T16:27:51.071543+00:00'
+  started_at: '2026-02-16T16:27:51.078514+00:00'
+  finished_at: '2026-02-16T16:34:47.072259+00:00'
+  feedback: does this work when the browser is not the active window or app? especially
+    on ipad
+  instructions: null
+  priority: normal
+  result_revision_id: null
+  error: Worker returned summary-style output; full rewritten plan is required
+- id: prj-6ff064bfaa
+  task_id: task-e144a98851
+  base_revision_id: pr-7530278860
+  status: failed
+  created_at: '2026-02-16T17:48:22.267374+00:00'
+  started_at: '2026-02-16T17:48:22.275423+00:00'
+  finished_at: '2026-02-16T17:51:59.528412+00:00'
+  feedback: does this work when the browser is not the active window or app? especially
+    on ipad
+  instructions: null
+  priority: normal
+  result_revision_id: null
+  error: Worker returned summary-style output; full rewritten plan is required
+- id: prj-a635abafc1
+  task_id: task-e144a98851
+  base_revision_id: pr-7530278860
+  status: completed
+  created_at: '2026-02-16T17:59:21.187103+00:00'
+  started_at: '2026-02-16T17:59:21.197352+00:00'
+  finished_at: '2026-02-16T18:03:57.898243+00:00'
+  feedback: does this work when the browser is not the active window or app? especially
+    on ipad
+  instructions: null
+  priority: normal
+  result_revision_id: pr-663c38188c
+  error: null

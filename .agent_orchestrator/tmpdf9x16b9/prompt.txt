@@ -1,0 +1,91 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have a complete picture. Let me produce the review.
+
+---
+
+## Review: Timer Cell Component (TimerCell)
+
+### Build & Test Results
+
+| Check | Result |
+|-------|--------|
+| `tsc --noEmit` | **PASS** — no errors |
+| `vitest` (27 tests) | **PASS** — all 27 pass |
+| `eslint` | **PASS** — no warnings or errors |
+
+### Acceptance Criteria Evaluation
+
+#### 1. Component composes TimerRing + centered label + digital mm:ss countdown
+**PASS** — `TimerCell.tsx:287-291` renders `<TimerRing>` inside a `ringWrapper` div, with a `<span class="label">` absolutely positioned over the ring center, and `<span class="countdown">` below with formatted time. CSS module `.ringWrapper` uses `position: relative` + `.label` uses `position: absolute` for centering. Tests confirm label and countdown content rendering (lines 81-91, 224-235).
+
+#### 2. Single click → START (idle/paused) or PAUSE (running)
+**PASS** — `handleSingleClick` at line 176 dispatches `start()` for idle/paused, `pause()` for running. Tests confirm single-click starts idle (line 253), pauses running (line 280), starts paused (line 315). The finished-state behavior (reset instead of start) is a documented pragmatic UX deviation (line 168-174 JSDoc). **Severity: low** — see finding F1.
+
+#### 3. Double click → RESET (restore to full duration)
+**PASS** — `handleDoubleClick` at line 187 calls `reset()`. Click disambiguation at line 200-213 uses a 250ms delay, canceling on second click. Tests confirm double-click resets running timer (line 375) and does not also fire single-click (line 413).
+
+#### 4. Right-click → preventDefault, open SettingsModal
+**PASS** — `handleContextMenu` at line 240-246 calls `e.preventDefault()` then `openSettings()`. Test at line 202-222 verifies both `preventDefault` and callback invocation with correct timer id.
+
+#### 5. Long-press (mobile) → open SettingsModal via useLongPress
+**PASS** — `useLongPress({ onLongPress: openSettings, onPress: handlePress })` at line 250-253. Tests at line 608-685 verify long-press fires settings callback, does not fire onPress, and short press does not open settings.
+
+#### 6. Click vs double-click disambiguation with ~250ms delay
+**PASS** — `CLICK_DELAY_MS = 250` at line 20. `handlePress` at line 200-213 implements the pattern: first click starts a timeout, second click within the window clears it and fires double-click. Tests at lines 253-442 verify the delay, cancellation, and non-interference.
+
+#### 7. Visual states: idle (dimmed), running (animated draining), paused (pulsing), finished (flash/glow)
+**PASS** — All four CSS states implemented:
+- `.idle` — `opacity: 0.55` (line 56-58)
+- `.running` — `opacity: 1` (line 65-67)
+- `.paused` — `animation: pulse 1.5s ease-in-out infinite` (line 74-76)
+- `.finished` — `animation: flash 0.8s ease-in-out infinite alternate` (line 94-96)
+
+Tests verify class application for all four states (lines 135-200).
+
+#### 8. Uses useTimerContext for state and useTimer for control
+**PASS** — `useTimerContext()` at line 81 for reading timer state. `useTimer(id)` at line 130 for `start`, `pause`, `reset` control functions.
+
+#### 9. useTimerAnimation for running state smooth animation
+**PASS** — `useTimerAnimation` at line 139-142. Respects `prefers-reduced-motion` via `usePrefersReducedMotion` hook (line 131). When reduced motion is preferred or timer is not running, falls back to static `remainingSeconds / durationSeconds` calculation (lines 146-151).
+
+### Findings
+
+**F1. Single click on finished timer dispatches RESET instead of START** — **Low**
+The spec says single click dispatches START (idle/paused) or PAUSE (running). It doesn't explicitly address the finished state. The implementation dispatches RESET for finished timers (line 179), which is a reasonable UX choice (starting a 0-second timer would immediately finish again). This is well-documented with JSDoc (lines 168-174). This is a pragmatic deviation, not a bug.
+
+**F2. `onPointerCancel` handler may override `useLongPress` behavior** — **Low**
+`TimerCell.tsx:282` adds a custom `onPointerCancel` handler after spreading `longPressHandlers`. Since `useLongPress` does NOT return an `onPointerCancel` handler (confirmed by reading `useLongPress.ts:99`), there is no conflict. The custom handler correctly clears the click disambiguation timer on pointer cancellation. No issue here — this is correct defensive coding.
+
+**F3. No `onPointerCancel` in test coverage** — **Low**
+The `onPointerCancel` handler (line 259-267) has no dedicated test. It's a defensive handler for edge cases (e.g., system interrupts during a press). While not critical for correctness, a unit test would improve coverage completeness.
+
+**F4. `prefers-reduced-motion` coverage** — **Low**
+CSS correctly disables animations via `@media (prefers-reduced-motion: reduce)` (lines 125-136). The JS-side reduced motion handling in `usePrefersReducedMotion` hook works by detecting the media query and skipping rAF interpolation. The `matchMedia` stub in tests always returns `matches: false` (line 62). There's no test verifying the reduced-motion path (where `shouldAnimate` is false and static progress is used). This is a minor gap.
+
+**F5. Exhaustive switch on TimerStatus** — **Low (positive)**
+`statusClass()` at line 36-52 uses a TypeScript `never` exhaustive check. This ensures a compile-time error if `TimerStatus` gains new values. Good practice.
+
+### Summary
+
+| Severity | Count | Details |
+|----------|-------|---------|
+| Critical | 0 | — |
+| High | 0 | — |
+| Medium | 0 | — |
+| Low | 4 | F1 (finished click behavior), F3 (onPointerCancel untested), F4 (reduced-motion path untested), F5 (positive note) |
+
+**Overall Assessment: PASS**
+
+The implementation is solid. All acceptance criteria are met. The code compiles cleanly with strict TypeScript, all 27 tests pass, and ESLint reports no issues. The architecture cleanly separates the outer guard component from the inner hook-bearing component to respect rules-of-hooks. CSS visual states, accessibility (role="button", tabIndex, aria-label, focus-visible, reduced-motion), interaction handlers (click, double-click, right-click, long-press, keyboard), and animation integration are all correctly implemented. The four low-severity findings are minor test coverage gaps and a documented UX deviation — none warrant blocking.
+---

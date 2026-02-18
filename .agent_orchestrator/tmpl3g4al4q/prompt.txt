@@ -1,0 +1,89 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+No `any` type, only the word "any" in comments. Good. Now I have all the information needed to provide a thorough review.
+
+---
+
+## Review Findings — `src/context/TimerContext.tsx`
+
+### Acceptance Criteria Evaluation
+
+#### 1. `timerReducer` function handling all `TimerAction` cases
+
+| Action | Verdict | Evidence |
+|--------|---------|----------|
+| **START** | **PASS** | Lines 155-159: Sets `endTimestamp = Date.now() + remainingSeconds * 1000`, status to `'running'`. |
+| **PAUSE** | **PASS** | Lines 163-174: Computes `remainingSeconds` from `endTimestamp - Date.now()` (with Math.max(0,...) guard), clears `endTimestamp` to `null`, sets status to `'paused'`. |
+| **RESET** | **PASS** | Lines 177-181: Restores `remainingSeconds = durationSeconds`, sets status to `'idle'`, clears `endTimestamp`. |
+| **TICK** | **PASS** | Lines 185-194: Recalculates `remainingSeconds` from `endTimestamp - Date.now()`, with null fallback. |
+| **FINISH** | **PASS** | Lines 197-202: Sets status `'finished'`, `remainingSeconds = 0`, `endTimestamp = null`. |
+| **UPDATE_SETTINGS** | **PASS** | Lines 204-217: Merges partial `TimerConfig`, strips `id` to prevent identity hijack, syncs `remainingSeconds` when duration changes and timer is idle. |
+
+#### 2. `TimerProvider` component with `useReducer`
+
+**PASS** — Lines 234-251: Uses `useReducer(timerReducer, undefined, loadPersistedState)` with lazy initializer. Provides `{ timers, dispatch }` via context.
+
+#### 3. localStorage persistence
+
+**PASS** — Lines 71-128 (load), 133-139 (persist), 242-244 (useEffect). On load: restores running timers using absolute timestamps — future `endTimestamp` recomputes remaining (line 105-112), past `endTimestamp` marks finished (line 115-120). On every state change: persists via `useEffect` (line 242-244). Handles corrupt data, invalid shapes, and preset count changes.
+
+#### 4. `useTimerContext()` custom hook with throw guard
+
+**PASS** — Lines 258-264: Returns context value or throws `"useTimerContext must be used within a TimerProvider"`.
+
+### Code Quality Findings
+
+**Finding 1: `_discarded` unused variable may fail stricter linting** — **LOW**
+- Location: `TimerContext.tsx:206`
+- `const { id: _discarded, ...safeSettings } = action.settings;`
+- TypeScript's `noUnusedLocals: true` is enabled in `tsconfig.app.json:20`, but this compiles successfully because the underscore-prefixed convention is respected by TypeScript. This is the correct idiomatic pattern. No issue.
+
+**Finding 2: `Record<string, unknown>` cast in `isValidTimerState`** — **LOW**
+- Location: `TimerContext.tsx:43`
+- `const obj = value as Record<string, unknown>;`
+- This is a safe, narrowing cast after the `typeof value !== 'object' || value === null` guard. It avoids `any` while enabling property access. Acceptable pattern.
+
+**Finding 3: No ESLint config at project root** — **LOW**
+- The `package.json` has a `"lint": "eslint ."` script, but no `eslint.config.*` file exists at the project root (only in `node_modules/`). Running `npm run lint` would likely fail or lint with defaults only.
+- This is a pre-existing project issue, not introduced by this task.
+
+### Test Coverage Assessment
+
+All 23 tests pass. Coverage includes:
+- All 6 reducer action types with edge cases (null endTimestamp, past endTimestamp clamping)
+- Identity protection against `UPDATE_SETTINGS` with `id` override
+- Unknown action id returns state unchanged
+- Provider initialization from default presets
+- localStorage persistence on dispatch
+- Restoration of paused, running (future), and running (past/expired) timers
+- Fallback on invalid JSON, invalid shapes, and partial preset sets
+- `useTimerContext` throw guard outside provider
+
+### Compilation
+
+- `tsc --noEmit`: **PASS** — zero errors
+- No `any` types used: **PASS**
+- JSDoc on all exported symbols: **PASS** (`timerReducer`, `TimerProvider`, `useTimerContext` all have JSDoc)
+- Strict mode enabled: **PASS** (tsconfig.app.json has `"strict": true`)
+
+### Summary
+
+| Severity | Count | Details |
+|----------|-------|---------|
+| Critical | 0 | — |
+| High | 0 | — |
+| Medium | 0 | — |
+| Low | 1 | Pre-existing: no ESLint config at project root (not introduced by this task) |
+
+**Overall verdict: PASS.** All 4 acceptance criteria are fully met. The implementation is correct, type-safe, well-tested (23/23 passing), compiles cleanly, and follows project conventions. No issues introduced by this task.
+---

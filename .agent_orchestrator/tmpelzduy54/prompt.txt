@@ -1,0 +1,84 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Good. No `any` usage. The `UPDATE_SETTINGS` action shape in the component (line 174-181) matches the type definition exactly: `{ type: 'UPDATE_SETTINGS'; id: string; settings: Partial<TimerConfig> }`.
+
+Let me also check the fragment wrapping — the component returns `<>...</>` which is fine since it renders both the overlay and the popover.
+
+Now let me compile the full review.
+
+---
+
+## Review: Settings Modal (Popover)
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Verdict | Evidence |
+|---|-----------|---------|----------|
+| 1 | **Label — text input for tea name** | **PASS** | `SettingsModal.tsx:218-230` — text input bound to `label` state, initialized from `timer.label`. Uses `htmlFor` for accessibility. |
+| 2 | **Duration — minutes and seconds as two separate number inputs** | **PASS** | `SettingsModal.tsx:233-270` — two `<input type="number">` fields, one for minutes (0–99) and one for seconds (0–59), with proper clamping in `handleMinutesChange`/`handleSecondsChange`. |
+| 3 | **Color — preset swatches including 6 defaults + extras** | **PASS** | `SettingsModal.tsx:8-18` — `COLOR_PALETTE` is built from `DEFAULT_PRESETS.map(p => p.color)` (6 colors) plus 3 extras = 9 total. Rendered as circular buttons with selected state styling. |
+| 4 | **Apply button dispatches UPDATE_SETTINGS** | **PASS** | `SettingsModal.tsx:166-184` — `handleApply` dispatches `{ type: 'UPDATE_SETTINGS', id, settings: { label, durationSeconds, color } }`. Shape matches the `TimerAction` union in `types/timer.ts:33`. Persistence is handled by `TimerContext`'s `useEffect(saveState)` on every state change (`TimerContext.tsx:190-192`). |
+| 5 | **Cancel button dismisses without saving** | **PASS** | `SettingsModal.tsx:299-304` — Cancel button calls `onClose()` directly, no dispatch. |
+| 6 | **Click-outside dismisses without saving** | **PASS** | `SettingsModal.tsx:201-206` — full-viewport invisible overlay with `onClick={onClose}`. |
+| 7 | **Escape key dismisses** | **PASS** | `SettingsModal.tsx:154-162` — `keydown` listener checks `e.key === 'Escape'` and calls `onClose()`. |
+| 8 | **Positioned relative to triggering timer cell, stays within viewport** | **PASS** | `SettingsModal.tsx:78-101` — uses `anchorRect` prop to compute position below/above the anchor, clamps both horizontal and vertical within viewport with an 8px margin. Also recomputes on `resize`/`scroll` events (`SettingsModal.tsx:109-116`). |
+| 9 | **Anchored popover (not full-screen modal)** | **PASS** | CSS uses `position: fixed` with computed `top`/`left` and a fixed `width: 260px`. Not a full-screen overlay. |
+
+### Language Standards Compliance
+
+| Check | Status | Evidence |
+|-------|--------|----------|
+| `tsc --noEmit` | **PASS** | No errors. |
+| ESLint | **PASS** | No errors or warnings. |
+| Strict mode (`no any`) | **PASS** | Grep for `"any"` finds nothing in the component. `tsconfig.app.json` has `"strict": true`. |
+| JSDoc on exports | **PASS** | `SettingsModal` function, `SettingsModalProps` interface, `AnchorRect` interface, and `EXTRA_COLORS` constant all have JSDoc. |
+
+### Findings
+
+**1. Duration validation allows 0min 0sec only at apply-time — no visual feedback until attempted**
+- **Severity: low**
+- **File:** `SettingsModal.tsx:167-172`
+- **Detail:** The zero-duration validation is fine functionally (shows a red error via `role="alert"`). However, the error clears on any field change (`setDurationError(false)` in the handlers), which is good UX. No issue here, just noting the behavior.
+
+**2. Label allows empty/whitespace-only value but falls back to original**
+- **Severity: low**
+- **File:** `SettingsModal.tsx:178`
+- **Detail:** `label.trim() || timer.label` — if the user clears the label field and clicks Apply, it silently reverts to the original label rather than showing a validation message. This is a reasonable design choice but could be surprising. Not a defect.
+
+**3. Color swatch `aria-label` uses raw hex string**
+- **Severity: low**
+- **File:** `SettingsModal.tsx:291`
+- **Detail:** `aria-label={c}` renders labels like `#1a1a2e`, which are not meaningful to screen reader users. Ideally these would have human-readable color names. This is an accessibility improvement opportunity, not a blocker.
+
+**4. No wrapping `<form>` element — Enter key does not submit**
+- **Severity: low**
+- **File:** `SettingsModal.tsx:198-316`
+- **Detail:** The popover is not wrapped in a `<form>`, so pressing Enter in a text/number input does not trigger Apply. This is acceptable for a settings popover but is a minor UX gap.
+
+**5. Focus trap uses `popover!` non-null assertion**
+- **Severity: low**
+- **File:** `SettingsModal.tsx:127`
+- **Detail:** Inside the `handleFocusTrap` callback, `popover!` uses a non-null assertion. This is safe because the early return on line 122 (`if (!popover) return`) ensures the effect only registers when `popover` is non-null, and the inner function captures the same reference. However, TypeScript's closure narrowing doesn't track this, hence the `!`. Acceptable.
+
+### Summary
+
+The implementation **fully satisfies all acceptance criteria**. The component correctly:
+- Renders all three fields (label, duration, color palette) as specified
+- Dispatches `UPDATE_SETTINGS` on Apply (which persists via context)
+- Dismisses on Cancel, click-outside, and Escape without saving
+- Positions as an anchored popover relative to the trigger, clamped to viewport
+- Passes both `tsc --noEmit` and ESLint cleanly with strict mode
+- Has proper JSDoc on all exported symbols and no `any` usage
+
+All 5 findings are **low severity** and none are blockers. The implementation is clean, well-structured, and ready.
+---

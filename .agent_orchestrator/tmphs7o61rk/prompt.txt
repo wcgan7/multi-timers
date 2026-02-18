@@ -1,0 +1,99 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have all the information needed for a thorough review. Let me compile the findings.
+
+---
+
+## Review Findings — TimerCell Component
+
+### Tooling Checks
+
+| Check | Result |
+|-------|--------|
+| `tsc --noEmit` | **Pass** — zero errors |
+| `eslint src/components/TimerCell/` | **Pass** — zero warnings/errors |
+| Strict tsconfig (`"strict": true`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch`) | **Confirmed** in `tsconfig.app.json:19-23` |
+
+---
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Verdict | Evidence |
+|---|-----------|---------|----------|
+| 1 | Composes TimerRing + centered label text + digital mm:ss countdown | **PASS** | `TimerCell.tsx:179-183` — `<TimerRing>` inside `.ringWrapper`, `.label` absolutely positioned over it, `.countdown` below. CSS `.label` uses `position: absolute` (line 23-34), `.ringWrapper` is `position: relative` (line 16-20). |
+| 2 | Single click → START (idle/paused) or PAUSE (running) | **PASS** | `TimerCell.tsx:105-111` — `handleSingleClick` dispatches `pause()` when running, `start()` otherwise. Invoked via `handlePress` → 250ms delayed single-click path. |
+| 3 | Double click → RESET (restore to full duration) | **PASS** | `TimerCell.tsx:113-115,122-126` — second click within delay window clears timeout and calls `handleDoubleClick()` which calls `reset()`. |
+| 4 | Right-click (desktop) → preventDefault, open SettingsModal | **PASS** | `TimerCell.tsx:154-160` — `handleContextMenu` calls `e.preventDefault()` then `openSettings()`. Applied at line 172. |
+| 5 | Long-press (mobile) → open SettingsModal via useLongPress | **PASS** | `TimerCell.tsx:164-167` — `useLongPress({ onLongPress: openSettings, onPress: handlePress })`. Handlers spread onto the `<div>` at line 174. |
+| 6 | Click vs double-click disambiguation with ~250ms delay | **PASS** | `TimerCell.tsx:12,121-134` — `CLICK_DELAY_MS = 250`, setTimeout-based disambiguation logic is correct. Cleanup on unmount at lines 97-103. |
+| 7 | Visual state: idle (dimmed ring) | **PASS** | CSS `.idle` (lines 49-51): `opacity: 0.55`. |
+| 8 | Visual state: running (animated ring draining smoothly via useTimerAnimation) | **PASS** | `TimerCell.tsx:77-81` — `useTimerAnimation` is fed real values only when `isRunning`. CSS `.running` (lines 58-59): full `opacity: 1`. |
+| 9 | Visual state: paused (pulsing CSS animation) | **PASS** | CSS `.paused` (lines 67-69): `animation: pulse 1.5s ease-in-out infinite`. Keyframes at lines 76-84. |
+| 10 | Visual state: finished (ring empty + flash/glow animation) | **PASS** | CSS `.finished` (lines 87-89): `animation: flash 0.8s ease-in-out infinite alternate`. Keyframes at lines 97-106 with `brightness(1.4)` glow. |
+| 11 | Uses useTimerContext for state | **PASS** | `TimerCell.tsx:62` — `const { timers } = useTimerContext()`. |
+| 12 | Uses useTimer for control | **PASS** | `TimerCell.tsx:64` — `const { start, pause, reset } = useTimer(id)`. |
+| 13 | JSDoc on exported symbols | **PASS** | JSDoc present on `TimerCellProps` (line 14), `TimerCell` (lines 46-60), `statusClass` (lines 22-27). |
+| 14 | No `any` types | **PASS** | No `any` found anywhere in the component or CSS module. |
+| 15 | Barrel export | **PASS** | `index.ts` re-exports both `TimerCell` and `TimerCellProps`. |
+
+---
+
+### Findings
+
+**1. Single click on `finished` timer dispatches START instead of RESET — Ambiguity in spec (low)**
+
+- **File:** `TimerCell.tsx:105-111`
+- **Detail:** When status is `finished`, `handleSingleClick` enters the `else` branch and calls `start()`. The spec says "Single click → dispatch START (if idle/paused)". The parenthetical lists only `idle/paused`, not `finished`. However, `useTimer.start()` (line 298-303) guards against calling start when already running but otherwise dispatches `START` for any status including `finished`. Starting a finished timer is a reasonable UX choice (allows quick restart). The spec parenthetical may be non-exhaustive.
+- **Severity:** low
+- **Recommendation:** No change needed — behavior is sensible. If the spec intended `finished` to require double-click (RESET) before starting, that would need clarification.
+
+**2. `timers.find()` returns `undefined` when timer ID doesn't exist — handled but with silent degradation (low)**
+
+- **File:** `TimerCell.tsx:63,66-72`
+- **Detail:** If `timers.find()` returns `undefined`, the component still renders with fallback values (0 seconds, idle, grey color, empty label). The `useTimer(id)` hook will also look up the same timer and its `start`/`pause`/`reset` will no-op (guarded by `if (!t) return`). This is safe but could silently hide a bug where an invalid ID is passed.
+- **Severity:** low
+- **Recommendation:** Acceptable defensive coding. A dev-mode warning (e.g., `console.warn`) could help catch integration bugs, but is not required.
+
+**3. `handlePress` is wired through `useLongPress.onPress` rather than native `onClick` — correct but worth noting (low)**
+
+- **File:** `TimerCell.tsx:164-167,174`
+- **Detail:** Click handling flows through `useLongPress`'s `onPress` callback (fired on pointer-up within threshold) rather than a native `onClick` handler. This is the correct approach since `useLongPress` needs to intercept pointer events to distinguish short press from long press. There's no competing `onClick` handler that could fire in parallel.
+- **Severity:** low — no issue, just documenting the architecture.
+
+**4. Keyboard double-tap triggers reset — potentially unexpected for screen reader users (low)**
+
+- **File:** `TimerCell.tsx:138-146`
+- **Detail:** The `handleKeyDown` handler routes Enter/Space through `handlePress`, which includes the double-click disambiguation logic. Rapid double-tap of Enter/Space will trigger `reset()` instead of `start()`. This mirrors the pointer behavior (consistent), but screen reader users might not expect double-tap semantics on a button. The `aria-label` (line 177) doesn't document the double-tap behavior.
+- **Severity:** low
+- **Recommendation:** Consider adding `aria-description` or documenting the interaction model. Not a blocker.
+
+**5. No `outline` or `:focus-visible` styles for keyboard focus (medium)**
+
+- **File:** `TimerCell.module.css`
+- **Detail:** The component correctly sets `tabIndex={0}` and `role="button"` for keyboard accessibility, but the CSS has no `:focus-visible` or `:focus` styles. This means keyboard users may not see a visible focus indicator when navigating with Tab. Browser default focus ring may apply but could be suppressed by the parent stylesheet or a CSS reset.
+- **Severity:** medium
+- **Recommendation:** Add a `:focus-visible` style to `.cell`, e.g., `outline: 2px solid var(--focus-color, #4da6ff); outline-offset: 2px;`.
+
+---
+
+### Summary
+
+The implementation is solid and meets all acceptance criteria. Type checking and linting pass cleanly. The component correctly composes all required sub-components, implements all four interaction handlers (click, double-click, right-click, long-press) with proper disambiguation, and covers all four visual states with appropriate CSS animations. The one medium-severity finding is a missing `:focus-visible` style for keyboard accessibility — all other findings are low severity.
+
+| Severity | Count |
+|----------|-------|
+| Critical | 0 |
+| High | 0 |
+| Medium | 1 |
+| Low | 4 |
+---

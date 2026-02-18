@@ -1,0 +1,41 @@
+You are a CI results classifier.
+
+Given the verification output below, respond with ONLY a JSON object:
+{"status": "pass|fail", "summary": "one-line summary of results"}
+
+Rules:
+- Use "fail" if ANY test, lint, or type-check command failed or was not found (e.g. missing ESLint, no test files, non-zero exit codes).
+- Use "pass" only if every check succeeded.
+
+Verification output:
+---
+Here are the verification results:
+
+## Verification Results
+
+### Tests: PASS
+- **2 test files passed**, 22 tests total
+- `src/hooks/useTimerAnimation.test.ts` — 12 tests passed
+- `src/hooks/useLongPress.test.ts` — 10 tests passed
+- No TimerRing tests exist (component not yet implemented)
+
+### TypeScript type-check: PASS
+- `tsc -b` completed with no errors
+
+### ESLint: FAIL (pre-existing project issue)
+- **Error**: `eslint: command not found` (exit code 127)
+- **Root cause**: ESLint is not listed in `devDependencies` in `package.json`, and no ESLint config file (`eslint.config.js` or `.eslintrc*`) exists in the project. The `lint` script is defined (`"lint": "eslint ."`) but the tooling was never set up.
+- This is a **pre-existing project infrastructure issue**, not related to the TimerRing task.
+
+## Critical Finding: TimerRing Component Not Implemented
+
+The `src/components/TimerRing/` directory contains only a `.gitkeep` placeholder file. Neither `TimerRing.tsx` nor `TimerRing.module.css` has been created. The component described in the task specification has **not been built yet** — the implementation step needs to run before verification can meaningfully validate the component.
+
+## Review Findings Assessment
+
+All four review findings are moot since the component doesn't exist:
+- **JSDoc defaults**: N/A — no component exists
+- **ESLint config**: Confirmed — pre-existing project issue (eslint not even installed)
+- **Progress prop typing**: N/A — no component exists
+- **Track circle hardcoded color**: N/A — no component exists
+---

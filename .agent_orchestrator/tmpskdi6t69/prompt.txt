@@ -1,0 +1,96 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Good. Vite supports CSS modules out-of-the-box for `.module.css` files. Now I have all the information needed for a thorough review.
+
+---
+
+## Review Findings: SVG Timer Ring Component
+
+### Acceptance Criteria Evaluation
+
+#### 1. File locations: `src/components/TimerRing/TimerRing.tsx` and `TimerRing.module.css`
+**PASS** — Both files exist at the correct paths.
+
+#### 2. SVG with two `<circle>` elements: background track + foreground progress arc
+**PASS** — `TimerRing.tsx:54-73` renders an `<svg>` containing two `<circle>` elements. The first (line 54-61) is the background track with `className={styles.track}`, the second (line 62-73) is the progress arc with `className={styles.progress}`.
+
+#### 3. Background track uses a dimmed/muted color
+**PASS** — `TimerRing.module.css:6` sets `.track { stroke: rgba(255, 255, 255, 0.15); }` — a low-opacity white which serves as a muted/dimmed track on dark backgrounds.
+
+#### 4. Progress arc uses `stroke-dasharray={circumference}` and `stroke-dashoffset={circumference * (1 - progress)}`
+**PASS** — `TimerRing.tsx:35-37` computes `circumference = 2 * Math.PI * radius` and `offset = circumference * (1 - clampedProgress)`. Lines 41-44 apply these via the `style` prop (`strokeDasharray: circumference, strokeDashoffset: offset`).
+
+#### 5. Props: `progress` (0-1 float), `color` (string), `size` (number, defaults), `strokeWidth` (number)
+**PASS** — `TimerRingProps` interface (lines 5-14) defines all four props. `size` defaults to `120` (line 17), `strokeWidth` defaults to `8` (line 19). `progress` and `color` are required.
+
+#### 6. `strokeLinecap='round'` for rounded ends
+**PASS** — `TimerRing.tsx:70` applies `strokeLinecap="round"` on the progress circle.
+
+#### 7. `transform='rotate(-90)'` so arc starts from top (12 o'clock)
+**PASS** — `TimerRing.tsx:71` applies `transform={`rotate(-90 ${center} ${center})`}`, correctly including the rotation center coordinates so the circle rotates around its own center rather than the SVG origin.
+
+#### 8. Pure presentational component with no timer logic
+**PASS** — No hooks, no state, no effects, no timer/interval logic. The component is a pure function of its props.
+
+#### 9. TypeScript strict mode / no `any`
+**PASS** — `tsconfig.app.json` has `"strict": true`. No `any` types used. `tsc --noEmit` passes cleanly.
+
+#### 10. JSDoc on exported symbols
+**PASS** — JSDoc is present on: `TimerRingProps` interface (line 4), each prop (lines 6-13), `DEFAULT_SIZE` (line 16), `DEFAULT_STROKE_WIDTH` (line 18), and the `TimerRing` function (lines 21-27).
+
+---
+
+### Findings
+
+**1. [low] Missing `strokeWidth` default in props interface JSDoc**
+
+The `strokeWidth` prop's JSDoc says "Width of the ring stroke in pixels" but does not document the default value, whereas `size` also lacks an explicit default note in its JSDoc. This is a minor documentation gap. The defaults are documented via the constants' JSDoc but not at the prop level where consumers would look first.
+
+Evidence: `TimerRing.tsx:10-13` — neither `size` nor `strokeWidth` JSDoc mentions defaults.
+
+**2. [low] No ESLint configuration at project root**
+
+The `package.json` includes a `"lint": "eslint ."` script, but there is no `eslint.config.js` (or any `.eslintrc.*`) at the project root. Running `npx eslint src/components/TimerRing/TimerRing.tsx` fails with "ESLint couldn't find an eslint.config." This is a pre-existing project-level issue, not introduced by this task. The component code itself follows good TypeScript and React conventions.
+
+Evidence: `npx eslint` exits with code 2; no config file found at project root.
+
+**3. [low] Progress is not clamped defensively in the type system**
+
+The `progress` prop is typed as `number` rather than a narrower type. Runtime clamping is correctly applied at `TimerRing.tsx:36` via `Math.min(Math.max(progress, 0), 1)`, so this is well handled. The `number` type is standard practice for React props.
+
+Evidence: `TimerRing.tsx:7` types as `number`; `TimerRing.tsx:36` clamps at runtime.
+
+**4. [low] Track circle hardcodes white-based color**
+
+The track circle's stroke is `rgba(255, 255, 255, 0.15)` in `TimerRing.module.css:6`. This assumes a dark background. On a light background, the track would be nearly invisible. This is a design decision that may be intentional for the application's dark theme, but worth noting.
+
+Evidence: `TimerRing.module.css:6`.
+
+---
+
+### Summary
+
+| Category | Result |
+|---|---|
+| All acceptance criteria met | **Yes** |
+| TypeScript compiles (`tsc --noEmit`) | **Pass** |
+| ESLint | **N/A** (no project-level config — pre-existing) |
+| No `any` types | **Pass** |
+| JSDoc on exports | **Pass** |
+| Critical findings | **0** |
+| High findings | **0** |
+| Medium findings | **0** |
+| Low findings | **4** |
+
+The implementation is clean, correct, and meets all acceptance criteria. All four findings are low severity — minor documentation and theming concerns that do not affect functionality or correctness.
+---

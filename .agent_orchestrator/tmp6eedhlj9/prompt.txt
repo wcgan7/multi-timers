@@ -1,0 +1,69 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Confirmed — the test "releases wake lock when all timers stop running" has no assertion after the rerender. It only asserts the initial acquire, then comments about verifying release during cleanup but never actually asserts it.
+
+Let me also verify the `as never` cast on line 133 — the `rerender` from `renderHook` should accept `{ wrapper }` as a parameter, but the test is using `as never` to bypass type checking. This suggests the approach may not work — re-seeding localStorage and creating a new wrapper doesn't actually change the internal state of the existing TimerProvider.
+
+Now I have all the evidence needed for the review.
+
+---
+
+## Review Findings
+
+### Acceptance Criteria Evaluation
+
+| Criterion | Status | Evidence |
+|---|---|---|
+| Acquire wake lock when any timer is `'running'` | **PASS** | `useWakeLock.ts:35-36` — `hasRunningTimer` derived from `timers.some(t => t.status === 'running')`, triggers `acquireWakeLock`. Test: "acquires wake lock when a timer is running" passes. |
+| Release wake lock when ALL timers are idle/finished | **PASS** | `useWakeLock.ts:37-38` — when `!hasRunningTimer`, calls `releaseWakeLock`. Cleanup also releases on effect re-run (line 41-43). |
+| Re-acquire on `visibilitychange` → `visible` | **PASS** | `useWakeLock.ts:51-67` — dedicated `useEffect` registers a `visibilitychange` listener that checks `document.visibilityState === 'visible'` and `hasRunningTimerRef.current`. Test: "re-acquires wake lock on visibilitychange → visible" passes. |
+| Try/catch for graceful degradation | **PASS** | `acquireWakeLock` (line 87-92) and `releaseWakeLock` (line 103-107) both use `try/catch`. `isWakeLockSupported()` guard at lines 33, 52 prevents API access on unsupported browsers. Test: "handles request failure gracefully" and "handles release failure gracefully" pass. |
+| Implemented as `useWakeLock` hook in `src/hooks/` | **PASS** | `src/hooks/useWakeLock.ts` exists. |
+| Hook monitors timer context state | **PASS** | `useWakeLock.ts:18` — calls `useTimerContext()` to read `timers`. |
+| Integrated into app | **PASS** | `App.tsx:6` — `useWakeLock()` called inside `AppContent` which is rendered inside `TimerProvider`. |
+| TypeScript strict, no `any` | **PASS** | `tsc --noEmit` passes cleanly. No `any` type usage in source or test files. `tsconfig.app.json` has `"strict": true`. |
+| ESLint passes | **PASS** | `npx eslint` on all changed files returns clean. |
+| Tests pass | **PASS** | All 11 `useWakeLock` tests pass. All 106 project tests pass. |
+| JSDoc on exported symbols | **PASS** | `useWakeLock` function has a comprehensive JSDoc block (lines 4-16). Internal helpers `isWakeLockSupported`, `acquireWakeLock`, `releaseWakeLock` also have JSDoc (not exported, but good practice). |
+
+---
+
+### Findings
+
+#### 1. Incomplete test: "releases wake lock when all timers stop running" has no assertion
+**Severity: medium**
+
+`useWakeLock.test.tsx:104-138` — This test sets up a running timer, acquires the wake lock, then attempts to simulate all timers going idle. However, it has **no assertion** after the rerender. The comments at lines 135-137 acknowledge the limitation but no actual assertion follows. The `as never` cast on line 133 is a type bypass that suggests the approach (`rerender` with a new wrapper to trigger TimerProvider reinitialization from localStorage) doesn't actually work as intended — `rerender` does not remount the wrapper, so the TimerProvider retains its original state.
+
+**Impact:** The scenario "release when all timers stop" is tested indirectly by the unmount test (line 140-162), but the explicit transition from running→idle is not actually verified.
+
+#### 2. `makeSentinel` mock: `.released` property doesn't reflect actual release state
+**Severity: low**
+
+`useWakeLock.test.tsx:28-41` — The `released` property on line 31 captures the initial value of the `released` variable (`false`), not a getter. When `release()` is called on line 33-34, the local variable changes but the object's `.released` property stays `false`. Tests that need a released sentinel work around this with `Object.defineProperty(sentinel, 'released', { value: true })` (line 197), which is functional but fragile. A getter-based approach (`get released() { return released; }`) would be more correct and self-documenting.
+
+**Impact:** Tests work correctly today because of the manual overrides, but the mock is semantically misleading and could confuse future test authors.
+
+#### 3. Potential race condition: async acquire/release without cancellation
+**Severity: low**
+
+`useWakeLock.ts:32-44` — The `useEffect` calls `acquireWakeLock` (async) or `releaseWakeLock` (async), but the cleanup function synchronously calls `releaseWakeLock`. If the effect cleanup runs while an `acquireWakeLock` is still in-flight (e.g., rapid running→idle→running transitions), the sentinel from the in-flight acquire could be stored after the release, leaving a dangling wake lock. This is unlikely in practice because `navigator.wakeLock.request()` resolves quickly, but it's a theoretical race.
+
+**Impact:** Extremely unlikely in normal usage. The try/catch blocks prevent crashes. In the worst case, a wake lock stays active slightly longer than intended.
+
+---
+
+### Summary
+
+The implementation is **well-structured and correct**. The hook cleanly separates concerns, uses refs appropriately for the visibilitychange handler, provides graceful degradation, and integrates properly into the app's component tree. All acceptance criteria are met. The three findings are medium/low severity — the incomplete test assertion (finding #1) is the most notable but has partial coverage through the unmount test. No critical or high severity issues found.
+---

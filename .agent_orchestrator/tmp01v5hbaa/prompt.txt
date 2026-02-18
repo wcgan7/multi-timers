@@ -1,0 +1,83 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have a complete picture. Let me compile the review findings.
+
+---
+
+## Review Findings — `useWakeLock` (Screen Wake Lock Integration)
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Status | Evidence |
+|---|-----------|--------|----------|
+| 1 | Acquire wake lock when any timer transitions to `'running'` | **PASS** | `useWakeLock.ts:21` — `timers.some((t) => t.status === 'running')` drives the effect at line 33–48 which calls `acquireWakeLock`. |
+| 2 | Release wake lock when ALL timers are idle or finished | **PASS** | When `hasRunningTimer` becomes `false` (line 40–42), `releaseWakeLock` is called. Also released via effect cleanup (line 44–47). Covers idle, paused, and finished states. |
+| 3 | Re-acquire on `visibilitychange` → `visible` | **PASS** | Second `useEffect` (lines 55–74) listens for `visibilitychange`, checks `document.visibilityState === 'visible'` and `hasRunningTimerRef.current`, then re-acquires. Uses a ref to always read the latest state without re-registering the listener. |
+| 4 | Wrap in try/catch for graceful degradation | **PASS** | `isWakeLockSupported()` guard at lines 34, 56. Both `acquireWakeLock` (line 107) and `releaseWakeLock` (line 126) wrap their operations in try/catch. |
+| 5 | Implemented as a `useWakeLock` hook in `src/hooks/` | **PASS** | File: `src/hooks/useWakeLock.ts`. Exports `useWakeLock(): void`. |
+| 6 | Hook monitors timer context state | **PASS** | Line 18: `const { timers } = useTimerContext()`. Derives `hasRunningTimer` from the context. |
+| 7 | Test coverage | **PASS** | 14 tests in `src/hooks/useWakeLock.test.tsx`, all passing. Covers: acquire, release, unmount cleanup, visibility re-acquire, unsupported browser, error handling for both request and release failures, race condition (in-flight cancellation), paused timers. |
+
+### Findings
+
+#### 1. Hook is not integrated into the application component tree — **Medium**
+
+**File**: `src/App.tsx` (and all other component files)
+
+The `useWakeLock` hook is defined and tested but **never imported or called** anywhere in the application. `App.tsx` is a bare "Hello World" stub. The hook will have no effect until it is called from a component that is rendered inside `<TimerProvider>`.
+
+**Assessment**: Given that this is a modular codebase where `App.tsx` is still a stub and other hooks (e.g., `useTimer`, `useTimerAnimation`) are similarly not wired into `App.tsx`, this appears to be by design — each task delivers its piece independently. The hook is correctly exported and ready for integration. Noting this as medium because the feature is inert until wired up, but integration is likely a separate task.
+
+#### 2. JSDoc is present on exported symbol — **Pass (no finding)**
+
+The exported `useWakeLock` function has a thorough JSDoc comment (lines 4–16) explaining behavior, lifecycle, and browser compatibility. Internal helper functions also have JSDoc.
+
+#### 3. No `any` types — **Pass (no finding)**
+
+No use of `any` anywhere in the hook or test file. All types are properly inferred or explicitly annotated. The `React.RefObject<WakeLockSentinel | null>` type is used correctly.
+
+#### 4. TypeScript strict compilation — **Pass (no finding)**
+
+`tsc --noEmit` exits with 0. `tsconfig.app.json` has `"strict": true` plus `noUnusedLocals`, `noUnusedParameters`, etc.
+
+#### 5. ESLint — **Pass (no finding)**
+
+`eslint src/hooks/useWakeLock.ts src/hooks/useWakeLock.test.tsx` exits cleanly with no warnings or errors.
+
+#### 6. All 14 tests pass — **Pass (no finding)**
+
+```
+✓ src/hooks/useWakeLock.test.tsx (14 tests) 24ms
+Test Files  1 passed (1)
+Tests       14 passed (14)
+```
+
+#### 7. Race condition handling is well-implemented — **Pass (no finding)**
+
+The `cancelled` flag pattern (lines 36, 44–46, 58, 70–71, 97–104) correctly handles the scenario where the effect is cleaned up while an async `wakeLock.request()` is in-flight. The sentinel is immediately released in that case. Test at line 372–418 explicitly verifies this.
+
+#### 8. `sentinelRef.current` check before re-acquire — **Pass (no finding)**
+
+`acquireWakeLock` at line 93 checks `sentinelRef.current && !sentinelRef.current.released` to avoid redundant requests when a valid lock is already held.
+
+### Summary
+
+| Severity | Count | Details |
+|----------|-------|---------|
+| Critical | 0 | — |
+| High     | 0 | — |
+| Medium   | 1 | Hook not integrated into the app component tree (likely by design given modular task structure) |
+| Low      | 0 | — |
+
+**Overall verdict**: The implementation is solid, well-structured, and thoroughly tested. Code quality is high — proper async cancellation patterns, comprehensive error handling, clean separation of concerns. All acceptance criteria from the task description are met at the hook level. The single medium finding (no integration call) is consistent with the project's incremental build approach where `App.tsx` is still a stub.
+---

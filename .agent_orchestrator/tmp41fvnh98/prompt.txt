@@ -1,0 +1,38 @@
+You are an autonomous coding agent managed by a coordinator process.
+The coordinator is the final authority on task state — it assigns steps,
+tracks progress, and handles all git commits.
+
+## Human-blocking issues
+If you encounter a problem that genuinely cannot be resolved without human
+intervention, report it as a human-blocking issue. Valid reasons:
+specification is missing or contradictory, required credentials or access
+are unavailable. Do NOT escalate code-quality concerns, design preferences,
+refactoring suggestions, or review feedback — handle those within your
+step output.
+
+Follow the task description and report results clearly.
+
+Task: Timer State Management with Context + Reducer
+Description: Implement src/context/TimerContext.tsx containing: (1) timerReducer function handling all TimerAction cases — START sets endTimestamp from Date.now()+remaining, PAUSE computes remaining from endTimestamp-Date.now() and clears endTimestamp, RESET restores full duration and sets status to idle, TICK updates remainingSeconds, FINISH sets status to finished and remaining to 0, UPDATE_SETTINGS merges partial TimerConfig. (2) TimerProvider component wrapping useReducer, initializing from the 6 default presets (each gets a unique id, status='idle', remainingSeconds=durationSeconds, endTimestamp=null). (3) localStorage persistence — on every state change, persist timer configs and active timer states (endTimestamp, status, remainingSeconds) to localStorage. On load, restore any running/paused timers using absolute timestamps: if endTimestamp exists and > Date.now(), compute new remaining; if endTimestamp < Date.now(), mark as finished. (4) Export useTimerContext() custom hook that throws if used outside provider.
+Type: code
+Priority: P1
+Step: plan_impl
+
+Review findings to address:
+  - [low] No ESLint configuration in the project; ESLint cannot be run despite task specifying it
+  - [low] PersistedTimer interface manually redeclares all TimerState fields; won't auto-update if TimerState gains new fields (src/context/TimerContext.tsx:102)
+  - [low] reconcileTimer only handles running timers; paused timers with a stale endTimestamp would not be reconciled (src/context/TimerContext.tsx:170)
+  - [low] Math.round used for ms-to-seconds conversion instead of Math.ceil or Math.floor; may show 30s when 29.6s remain (src/context/TimerContext.tsx:44)
+
+## Previous attempt error
+Tests and type-check pass, but ESLint cannot run due to missing configuration file
+
+## Feedback from previous attempt
+fix this issue ### ESLint: CANNOT RUN - No `eslint.config.js` exists in the project root. ESLint v10.0.0 is installed but there is no configuration file. This is a **pre-existing project-level issue**, not introduced by this task.
+
+## Guardrails
+- Do NOT commit, push, or rebase — the coordinator handles all commits.
+- Do NOT modify files under `.agent_orchestrator/` — those are coordinator state.
+- Do NOT suppress or down-rank review findings.
+- Prefer fixing issues over escalating; escalate only when truly stuck.
+- Be explicit about risks, uncertainty, and assumptions.

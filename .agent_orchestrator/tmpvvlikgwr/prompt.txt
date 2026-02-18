@@ -1,0 +1,82 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Only include findings that represent actual issues requiring code changes.
+- EXCLUDE positive observations, praise, informational notes, and
+  intentional/documented design decisions that need no action.
+- If a finding is labeled 'positive', 'by design', or explicitly states
+  no change is needed, drop it.
+- Return an empty findings array if the review found no actionable issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Both tsc and ESLint pass clean. No new dependencies were added (package-lock.json is from initial setup, not this task). Let me now compile the full review.
+
+---
+
+## Review: Timer Grid Layout & Responsive CSS
+
+### Files Reviewed
+- `src/components/TimerGrid/TimerGrid.tsx` (new)
+- `src/components/TimerGrid/TimerGrid.module.css` (new)
+- `src/components/TimerGrid/index.ts` (new)
+- `src/components/TimerCell/TimerCell.tsx` (new)
+- `src/components/TimerCell/index.ts` (new)
+- `src/App.tsx` (new/modified)
+- `README.md` (modified)
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Verdict | Evidence |
+|---|-----------|---------|----------|
+| 1 | CSS Grid container with `grid-template-columns: repeat(3, 1fr)` | **PASS** | `TimerGrid.module.css:3` — `grid-template-columns: repeat(3, 1fr)` |
+| 2 | Appropriate `gap` for the default 3×2 layout | **PASS** | `TimerGrid.module.css:4` — `gap: 16px` |
+| 3 | Each cell maintains square aspect ratio using `aspect-ratio: 1` | **PASS** | `TimerGrid.module.css:11` — `.cell { aspect-ratio: 1; }` |
+| 4 | Default: 3 columns (3×2 grid) | **PASS** | `TimerGrid.module.css:3` |
+| 5 | `@media (max-width: 768px)`: 2 columns (2×3 grid) | **PASS** | `TimerGrid.module.css:15-18` |
+| 6 | `@media (max-width: 480px)`: 1 column (1×6 stacked) | **PASS** | `TimerGrid.module.css:21-25` |
+| 7 | Maps over all timers from `useTimerContext` and renders a `TimerCell` for each | **PASS** | `TimerGrid.tsx:17` uses `useTimerContext()`, line 21-24 maps `timers` to `<TimerCell>` components |
+| 8 | Grid centered on the page with appropriate padding/margins | **PASS** | `TimerGrid.module.css:6-7` — `max-width: 960px; margin: 0 auto; padding: 16px` |
+| 9 | README.md updated | **PASS** | README documents the layout table, components, and breakpoints |
+
+### Build & Lint Verification
+
+- `tsc --noEmit`: **PASS** (exit 0)
+- `eslint`: **PASS** (exit 0, no warnings)
+- No `any` types found in new code
+- tsconfig is strict (`"strict": true` in `tsconfig.app.json`)
+
+### Findings
+
+**1. No new dependencies added — LOW (informational)**
+No new packages were added. The implementation uses only CSS Modules (built-in with Vite) and existing React context — good.
+
+**2. TimerCell lacks `key` stability consideration — LOW**
+`TimerGrid.tsx:22` uses `timer.id` as the key, which is correct. The `id` field comes from preset data and is stable. No issue here, just confirming.
+
+**3. No unit tests for TimerGrid or TimerCell — MEDIUM**
+Neither `TimerGrid` nor `TimerCell` have corresponding test files. While the task description doesn't explicitly require tests, the language standards mention "Run tests" and the project has a test infrastructure. For a grid layout component the risk is low, but test coverage for the context consumption and rendering of cells would be beneficial.
+
+**4. TimerCell is a minimal placeholder with inline style — LOW**
+`TimerCell.tsx:18-19` uses an inline `style={{ color: timer.color }}` which is fine for a placeholder. The component is explicitly described as a stand-in. No action needed now.
+
+**5. App component missing JSDoc on default export — LOW**
+`App.tsx:11` — The `App` function lacks JSDoc. The `GlobalEffects` function has JSDoc (line 5), and the language standard says "JSDoc on exported symbols." `App` is the default export. Minor inconsistency.
+
+**6. CSS `.cell` class could benefit from `overflow: hidden` — LOW**
+The `.cell` class at `TimerGrid.module.css:10-12` sets `aspect-ratio: 1` but does not set `overflow: hidden`. If child content (e.g., TimerRing SVG) ever exceeds the cell boundary, it would overflow. This is a defensive suggestion, not a bug — child components can handle their own overflow.
+
+### Summary
+
+The implementation is clean, minimal, and satisfies all acceptance criteria. The CSS Grid layout correctly implements the three responsive breakpoints with the specified column counts. `TimerGrid` properly consumes `useTimerContext` and renders `TimerCell` for each timer. The grid is centered with `max-width` + `margin: 0 auto` + `padding`. README is updated with layout documentation. TypeScript compiles cleanly under strict mode with no lint errors.
+
+**Critical findings: 0**
+**High findings: 0**
+**Medium findings: 1** (no unit tests)
+**Low findings: 4** (placeholder inline style, missing JSDoc on App, no overflow:hidden, informational on deps)
+---

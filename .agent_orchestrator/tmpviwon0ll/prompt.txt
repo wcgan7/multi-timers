@@ -1,0 +1,70 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Good — clean compile. Now let me compile the full review.
+
+---
+
+## Review Findings — SettingsModal
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Verdict | Evidence |
+|---|-----------|---------|----------|
+| 1 | **Label text input** | **PASS** | `SettingsModal.tsx:289-312` — text `<input>` with label, validation for empty string, error message |
+| 2 | **Duration — minutes and seconds as two separate number inputs** | **PASS** | `SettingsModal.tsx:315-366` — two `<input type="number">` fields, min/max constrained (min 0-99, sec 0-59), combined via `minutes * 60 + seconds` |
+| 3 | **Color — small palette of preset color swatches (6 default + extras)** | **PASS** | `SettingsModal.tsx:14-38` — 6 `DEFAULT_PRESETS` colors + 3 `EXTRA_COLORS` (Red, Steel Blue, Purple), deduplicated. Color swatches rendered as circular buttons with selected state |
+| 4 | **Apply button dispatches UPDATE_SETTINGS to context** | **PASS** | `SettingsModal.tsx:233-241` — dispatches `{ type: 'UPDATE_SETTINGS', id, settings: { label, durationSeconds, color } }`. Action type matches `TimerAction` union in `types/timer.ts:33`. Reducer handles it in `TimerContext.tsx:80-92`, which also persists to localStorage via `useEffect` at line 190-192 |
+| 5 | **Cancel button dismisses without saving** | **PASS** | `SettingsModal.tsx:389-394` — Cancel calls `onClose()` directly, no dispatch |
+| 6 | **Click-outside dismisses** | **PASS** | `SettingsModal.tsx:272-277` — transparent fixed overlay with `onClick={onClose}` behind the popover |
+| 7 | **Escape key dismisses** | **PASS** | `SettingsModal.tsx:203-211` — `keydown` listener for `Escape` calling `onClose()` |
+| 8 | **Anchored popover (not full-screen modal)** | **PASS** | `SettingsModal.tsx:109-158` — positioned via `anchorRect` prop, placed below anchor (or above if overflow), clamped to viewport. Fixed-position 260px wide panel, not a centered modal |
+| 9 | **Viewport bounds enforcement** | **PASS** | `SettingsModal.tsx:128-136` — horizontal clamping, vertical clamping, flip-above logic. Recomputes on resize/scroll |
+
+### Findings
+
+**1. (Low) Focus trap and Escape listener ordering**
+`SettingsModal.tsx:162-211` — Both the focus-trap handler and the Escape handler listen on `keydown`. When the user presses Escape, both fire. This is functionally harmless since `onClose` will unmount the component, but the focus trap handler runs first and could (in theory) redirect focus before the Escape handler fires. No practical bug, but a minor code-quality note.
+
+**2. (Low) `computePosition` runs with `{ top: 0, left: 0 }` initially**
+`SettingsModal.tsx:109-112,141-143` — The popover renders at `(0,0)` for one frame before `computePosition` sets the real position. The effect runs synchronously during layout so this is nearly invisible, but a brief flash is theoretically possible. Using `useLayoutEffect` instead of `useEffect` at line 141 would eliminate any visible frame.
+
+**3. (Low) Form submit via Enter key in number inputs**
+`SettingsModal.tsx:264-267,287` — The `<form onSubmit>` wrapper means pressing Enter in the minutes/seconds number inputs will trigger Apply. This is standard form behavior and likely desirable, but worth noting as an implicit interaction path.
+
+**4. (Low) No `maxLength` on label input**
+`SettingsModal.tsx:293-301` — The label text input has no `maxLength` constraint. A user could enter an arbitrarily long label. This is unlikely to cause breakage but could affect layout of the timer display.
+
+**5. (Low) Body scroll lock restores `computed` overflow, not `style` overflow**
+`SettingsModal.tsx:89-95` — The cleanup reads the *computed* overflow (which resolves `''` → `'visible'`), then sets it as the explicit style. If body previously had no inline overflow style, this will leave `overflow: visible` on the body after close. Should use `document.body.style.overflow` (the inline style) for the saved value.
+
+### TypeScript & Lint Compliance
+
+- `tsc --noEmit` (via `tsconfig.app.json`): **clean** — zero errors
+- `eslint src/components/SettingsModal/`: **clean** — zero warnings/errors
+- Strict mode enabled, no `any` usage found
+- JSDoc present on all exported symbols (`SettingsModal`, `SettingsModalProps`, `AnchorRect`)
+
+### Files Changed
+
+| File | Status | Notes |
+|------|--------|-------|
+| `src/components/SettingsModal/SettingsModal.tsx` | New | Main component (407 lines) |
+| `src/components/SettingsModal/SettingsModal.module.css` | New | Styles (165 lines) |
+| `src/components/SettingsModal/index.ts` | New | Barrel export |
+| `src/theme.css` | New | Global CSS variables (36 lines) |
+| `src/main.tsx` | Modified | Added `import './theme.css'` |
+
+### Summary
+
+All acceptance criteria are met. The implementation is well-structured with proper TypeScript types, accessibility attributes (ARIA roles, labels, focus trap, error alerts), input validation, and viewport-aware positioning. Five low-severity findings identified — none are blockers. The code compiles and lints cleanly under strict TypeScript configuration.
+---

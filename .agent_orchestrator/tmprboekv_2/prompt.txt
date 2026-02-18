@@ -1,0 +1,45 @@
+You are a CI results classifier.
+
+Given the verification output below, respond with ONLY a JSON object:
+{"status": "pass|fail", "summary": "one-line summary of results"}
+
+Rules:
+- Use "fail" if ANY test, lint, or type-check command failed or was not found (e.g. missing ESLint, no test files, non-zero exit codes).
+- Use "pass" only if every check succeeded.
+
+Verification output:
+---
+All three verification checks pass cleanly:
+
+## Verification Results
+
+| Check | Status | Details |
+|-------|--------|---------|
+| **Tests** | PASS | 106 tests passed across 7 test files (including 11 `useWakeLock` tests) |
+| **Lint** | PASS | No lint errors or warnings |
+| **Type-check** | PASS | No type errors |
+
+## Implementation Summary
+
+The wake lock feature is fully implemented and verified:
+
+1. **`src/hooks/useWakeLock.ts`** — Custom hook that:
+   - Monitors timer context state via `useTimerContext()` and derives `hasRunningTimer`
+   - Acquires `navigator.wakeLock.request('screen')` when any timer is `'running'`
+   - Releases the wake lock when all timers stop running
+   - Re-acquires on `visibilitychange` → `'visible'` (since browser auto-releases on page hide)
+   - All operations wrapped in `try/catch` for graceful degradation on unsupported browsers
+   - Uses `isWakeLockSupported()` guard to early-exit when API is unavailable
+
+2. **`src/hooks/useWakeLock.test.tsx`** — Comprehensive test suite (11 tests) covering:
+   - No acquisition when timers are idle
+   - Acquisition when a timer is running
+   - Release when all timers stop / on unmount
+   - Re-acquisition on `visibilitychange` → visible
+   - No re-acquisition on hidden or when no timers are running
+   - Cleanup of `visibilitychange` listener
+   - Graceful handling of request/release failures
+   - Unsupported browser fallback (no errors)
+
+3. **`src/App.tsx`** — Hook integrated via `AppContent` component inside `TimerProvider`
+---

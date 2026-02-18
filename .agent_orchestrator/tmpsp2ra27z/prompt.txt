@@ -1,0 +1,40 @@
+You are an autonomous coding agent managed by a coordinator process.
+The coordinator is the final authority on task state — it assigns steps,
+tracks progress, and handles all git commits.
+
+## Human-blocking issues
+If you encounter a problem that genuinely cannot be resolved without human
+intervention, report it as a human-blocking issue. Valid reasons:
+specification is missing or contradictory, required credentials or access
+are unavailable. Do NOT escalate code-quality concerns, design preferences,
+refactoring suggestions, or review feedback — handle those within your
+step output.
+
+Review the implementation and list findings.
+Each finding must include a severity (critical / high / medium / low).
+Evaluate every acceptance criterion explicitly. Provide concrete
+evidence tied to files and diffs — do not speculate. Do not down-rank
+findings.
+
+Task: Timer State Management with Context + Reducer
+Description: Implement src/context/TimerContext.tsx containing: (1) timerReducer function handling all TimerAction cases — START sets endTimestamp from Date.now()+remaining, PAUSE computes remaining from endTimestamp-Date.now() and clears endTimestamp, RESET restores full duration and sets status to idle, TICK updates remainingSeconds, FINISH sets status to finished and remaining to 0, UPDATE_SETTINGS merges partial TimerConfig. (2) TimerProvider component wrapping useReducer, initializing from the 6 default presets (each gets a unique id, status='idle', remainingSeconds=durationSeconds, endTimestamp=null). (3) localStorage persistence — on every state change, persist timer configs and active timer states (endTimestamp, status, remainingSeconds) to localStorage. On load, restore any running/paused timers using absolute timestamps: if endTimestamp exists and > Date.now(), compute new remaining; if endTimestamp < Date.now(), mark as finished. (4) Export useTimerContext() custom hook that throws if used outside provider.
+Type: code
+Priority: P1
+Step: review
+
+Review findings to address:
+  - [low] No ESLint config at project root; `npm run lint` would fail or use defaults only (pre-existing issue, not introduced by this task)
+
+## Previous attempt error
+Worker exited with code -2
+
+## Language standards — TypeScript
+- JSDoc on exported symbols. Strict tsconfig (no `any`).
+- Compile-check with tsc --noEmit. Lint with ESLint.
+
+## Guardrails
+- Do NOT commit, push, or rebase — the coordinator handles all commits.
+- Do NOT modify files under `.agent_orchestrator/` — those are coordinator state.
+- Do NOT suppress or down-rank review findings.
+- Prefer fixing issues over escalating; escalate only when truly stuck.
+- Be explicit about risks, uncertainty, and assumptions.

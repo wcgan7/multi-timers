@@ -1,0 +1,122 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+All 93 tests pass across the full suite. Now I have everything needed for a thorough review.
+
+---
+
+## Review: Web Worker Timer Engine & useTimer Hook
+
+### Acceptance Criteria Evaluation
+
+#### AC1: `src/workers/timer.worker.ts` — Single shared Web Worker with 250ms setInterval posting `{ type: 'tick', now: Date.now() }` messages
+**PASS (with one deviation noted below)**
+
+The worker (`timer.worker.ts`) implements a clean `setInterval` at 250ms (`TICK_INTERVAL_MS = 250`, line 22), with `startTicking`/`stopTicking` functions controlled via `onmessage`. Guard against duplicate intervals is present (line 27). Invalid messages are safely ignored (line 43).
+
+**Finding 1 — Tick message omits `now` field**
+- **Severity: medium**
+- **File**: `src/workers/timer.worker.ts:29`
+- **Evidence**: The worker posts `{ type: 'tick' }` but the spec calls for `{ type: 'tick', now: Date.now() }`. The `WorkerTick` interface (line 18-20) only has `type`.
+- **Impact**: The `now` field is unused by `useTimer` (which calls `Date.now()` on the main thread in `evaluateRunningTimer`, line 173), so functionally there is no bug. However, the implementation deviates from the stated spec. This is a reasonable design choice — computing `Date.now()` on the main thread is more accurate than the worker-side timestamp — but it should be documented or the spec updated.
+
+#### AC2: Worker accepts 'start' and 'stop' commands via `postMessage`
+**PASS**
+
+Lines 41-56 implement a `self.onmessage` handler that responds to `{ command: 'start' }` and `{ command: 'stop' }`. Unknown commands are silently ignored. Null/malformed data is guarded (line 43).
+
+#### AC3: `useTimer` hook — Singleton worker shared across all timer instances
+**PASS**
+
+Module-scoped singleton pattern with `worker`, `workerRefCount`, `workerInitialised` (lines 25-28). `initWorker()` increments ref count and only creates the worker on first call. `releaseWorker()` decrements and tears down at 0. The `trackedTimerIds` set (line 34) prevents double-counting from StrictMode remounts.
+
+#### AC4: On START — computes `endTimestamp = Date.now() + remainingMs`, dispatches START, persists to localStorage
+**PASS**
+
+The `start` callback (lines 289-295) dispatches `{ type: 'START', id }`. The reducer (`TimerContext.tsx:33-38`) computes `endTimestamp: Date.now() + timer.remainingSeconds * 1000`. The `TimerProvider` effect (line 190-192) saves state to localStorage on every update.
+
+#### AC5: On PAUSE — computes `remaining = endTimestamp - Date.now()`, dispatches PAUSE, updates localStorage
+**PASS**
+
+The `pause` callback (lines 297-303) dispatches `{ type: 'PAUSE', id }`. The reducer (`TimerContext.tsx:40-50`) computes remaining from `endTimestamp - Date.now()`, clears `endTimestamp`, and localStorage persistence fires via the effect.
+
+#### AC6: On each Worker tick — computes `remaining = max(0, endTimestamp - Date.now())` for running timers, dispatches TICK/FINISH
+**PASS**
+
+The tick listener (lines 224-228) calls `evaluateRunningTimer` which computes `Math.max(0, endTimestamp - Date.now())` (line 173) and dispatches either TICK or FINISH. The `broadcastTick()` function (line 43) iterates all registered listeners, so all running timers are evaluated on each tick.
+
+#### AC7: Visibility/pageshow/focus event listeners — recalculates on resume
+**PASS**
+
+Lines 240-262 register listeners for `visibilitychange` (only on `'visible'`), `pageshow`, and `focus`. Each fires `evaluateRunningTimer` to recalculate from wall-clock time. Clean teardown in the effect cleanup.
+
+#### AC8: Falls back to main-thread setInterval at 250ms if Web Worker fails
+**PASS**
+
+`initWorker()` catches construction failures (line 124) and sets `worker = null`. The `requestStart()` function (lines 48-55) checks `worker` first, then falls back to `setInterval(broadcastTick, 250)`. Additionally, `worker.onerror` (lines 116-122) terminates the failed worker and starts the fallback if timers are active.
+
+#### AC9: Returns `{ start, pause, reset, toggleStartPause }` functions per timer
+**PASS**
+
+Lines 289-327 implement all four as stable `useCallback` functions. `toggleStartPause` delegates to `start`/`pause` based on current status (lines 316-325). All properly use `timerRef.current` for fresh state reads.
+
+### Additional Findings
+
+**Finding 2 — No `any` types; strict TypeScript**
+- **Severity: n/a (PASS)**
+- `tsc --noEmit` passes cleanly with the strict tsconfig (strict: true, noUnusedLocals, noUnusedParameters, noFallthroughCasesInSwitch). No `any` types used anywhere.
+
+**Finding 3 — ESLint passes**
+- **Severity: n/a (PASS)**
+- ESLint reports zero violations.
+
+**Finding 4 — All tests pass (34 new + 59 existing = 93 total)**
+- **Severity: n/a (PASS)**
+- 9 worker tests, 25 hook tests. Tests cover: start/pause/reset/toggle, tick dispatch, FINISH dispatch, visibility/pageshow/focus recovery, Worker success path with mock, Worker error fallback, singleton lifecycle, idempotency, cleanup on unmount, restored-from-localStorage timers.
+
+**Finding 5 — JSDoc on exported symbols**
+- **Severity: n/a (PASS)**
+- All exported interfaces (`WorkerCommand`, `WorkerTick` in worker; `UseTimerReturn`, `__resetForTesting` in hook), the `useTimer` function, and the `evaluateRunningTimer` helper all have JSDoc comments. Module-level JSDoc at the top of the worker file.
+
+**Finding 6 — `WorkerTick` and `WorkerCommand` interfaces duplicated**
+- **Severity: low**
+- **Files**: `src/workers/timer.worker.ts:13-20` and `src/hooks/useTimer.ts:10-16`
+- **Evidence**: Both files define identical `WorkerTick` and `WorkerCommand` interfaces independently rather than sharing a common type definition.
+- **Impact**: Minor DRY violation. Since these interfaces are trivial (1-2 fields each) and the worker runs in a separate scope, keeping them inline is a defensible choice to avoid cross-module import complications with worker bundles.
+
+**Finding 7 — `__resetForTesting` uses `import.meta.env.MODE` guard**
+- **Severity: low**
+- **File**: `src/hooks/useTimer.ts:354-355`
+- **Evidence**: `export const __resetForTesting = import.meta.env.MODE !== 'production' ? resetSingletonState : undefined;`
+- **Impact**: Well-designed — the test helper is tree-shaken from production builds. The conditional export is typed as `(() => void) | undefined`, which is correct.
+
+**Finding 8 — Worker URL uses `.ts` extension**
+- **Severity: low**
+- **File**: `src/hooks/useTimer.ts:110`
+- **Evidence**: `new Worker(new URL('../workers/timer.worker.ts', import.meta.url), { type: 'module' })`
+- **Impact**: This works with Vite's built-in worker support (Vite handles `.ts` worker files via the `new URL(..., import.meta.url)` pattern). The `type: 'module'` option is correct for ESM workers. However, this is Vite-specific and wouldn't work with other bundlers. Acceptable for this project.
+
+### Summary
+
+| # | Finding | Severity |
+|---|---------|----------|
+| 1 | Tick message omits `now: Date.now()` field specified in task description | medium |
+| 2 | TypeScript strict check passes | pass |
+| 3 | ESLint passes | pass |
+| 4 | All 93 tests pass (34 new) | pass |
+| 5 | JSDoc on exported symbols | pass |
+| 6 | `WorkerTick`/`WorkerCommand` interfaces duplicated across files | low |
+| 7 | `__resetForTesting` properly guarded for production | low |
+| 8 | Worker URL uses `.ts` extension (Vite-specific) | low |
+
+**All 9 acceptance criteria are satisfied.** The single medium finding (tick message omitting `now` field) is a deliberate design improvement over the spec rather than a bug — computing `Date.now()` on the main thread when the tick arrives is more temporally accurate than the worker-side timestamp. The 3 low findings are minor DRY and bundler-coupling observations that don't impact correctness.
+---

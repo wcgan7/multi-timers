@@ -1,0 +1,86 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have a complete picture. Let me compile the review findings.
+
+---
+
+## Review Findings
+
+### Acceptance Criteria Evaluation
+
+#### 1. `src/workers/timer.worker.ts` — Web Worker running setInterval at 250ms posting `{ type: 'tick', now: Date.now() }`
+**PASS.** File implements exactly this at line 14 (`TICK_INTERVAL_MS = 250`) and line 21-22 (`{ type: 'tick', now: Date.now() }`). Worker accepts `start` and `stop` commands via `postMessage` with guard against invalid messages (line 35). Tests cover all edge cases (9 tests passing).
+
+#### 2. `useTimer` hook — Singleton Web Worker shared across all instances
+**PASS.** Module-level singleton pattern at lines 16-19 with reference counting (`workerRefCount`). `initWorker()` (line 97) guards against re-initialization. Test `"multiple hook instances share the same worker lifecycle"` (line 549) confirms sharing.
+
+#### 3. On START: computes `endTimestamp = Date.now() + remainingMs`, dispatches START, persists to localStorage
+**PASS.** `start()` at line 294 dispatches `{ type: 'START', id }`. The reducer (TimerContext.tsx:34-38) computes `endTimestamp: Date.now() + timer.remainingSeconds * 1000`. `TimerProvider` persists via `useEffect` → `saveState` on every state change (TimerContext.tsx:187-189). Tests confirm (`"start dispatches START and begins fallback ticking"`, line 85).
+
+#### 4. On PAUSE: computes `remaining = endTimestamp - Date.now()`, dispatches PAUSE, updates localStorage
+**PASS.** `pause()` at line 302 dispatches `{ type: 'PAUSE', id }`. The reducer (TimerContext.tsx:41-49) computes remaining with `Math.ceil((endTimestamp - Date.now()) / 1000)`, clamps to 0, clears `endTimestamp`. Persistence follows automatically. Tests confirm (line 108).
+
+#### 5. On each Worker tick: computes `remaining = max(0, endTimestamp - Date.now())` for running timers, dispatches TICK, dispatches FINISH at 0
+**PASS.** `evaluateRunningTimer()` at line 169-185 computes `Math.max(0, endTimestamp - Date.now())`, dispatches `TICK` with `remainingSeconds`, and dispatches `FINISH` + `trackStop` when remaining ≤ 0. The tick-suppression optimization (line 181) avoids redundant dispatches when `remainingSeconds` hasn't changed. Tests confirm both tick and finish paths.
+
+#### 6. Visibility recovery: `visibilitychange`, `pageshow`, and `focus` event listeners that recalculate running timers
+**PASS.** Lines 245-266 register all three listeners. `visibilitychange` only fires recalc when `document.visibilityState === 'visible'` (line 253). Cleanup properly removes all listeners. Tests confirm all three events and the cleanup (lines 240-330).
+
+#### 7. Falls back to main-thread `setInterval` at 250ms if Worker fails
+**PASS.** `initWorker()` catches construction failure (line 121-124). `onerror` handler (line 113-119) terminates the broken worker and starts fallback interval if timers are active. `requestStart`/`requestStop` (lines 39-57) handle both worker and fallback paths. Tests confirm both failure-at-construction and failure-after-creation paths.
+
+#### 8. Returns `{ start, pause, reset, toggleStartPause }` functions per timer
+**PASS.** `UseTimerReturn` interface (line 149-158) declares all four. The hook returns them at line 332. Tests confirm all four are functions and behave correctly.
+
+---
+
+### Code Quality Findings
+
+**Finding 1: TICK action type change in shared types modifies existing contract**
+- **Severity: low**
+- **Files:** `src/types/timer.ts:31`, `src/context/TimerContext.tsx:60-67`, `src/context/TimerContext.test.tsx:119-137`
+- **Evidence:** `git diff src/types/timer.ts` shows `TICK` action changed from `{ type: 'TICK'; id: string }` to `{ type: 'TICK'; id: string; remainingSeconds: number }`. The reducer was updated accordingly, and context tests were updated to match. This is a necessary change that moves computation to the caller (the hook) — a sound architectural decision. All existing tests pass with the updated contract (24 context tests pass).
+
+**Finding 2: `__resetForTesting` export uses `import.meta.env.MODE` guard**
+- **Severity: low**
+- **File:** `src/hooks/useTimer.ts:359-360`
+- **Details:** The test-only export is guarded by `import.meta.env.MODE !== 'production'`, which is correct for Vite's tree-shaking. The conditional export type is `(() => void) | undefined`, and the test file properly asserts its availability (line 10-13 of test). This is well-implemented.
+
+**Finding 3: Worker `onmessage` handler doesn't use `WorkerTick['now']` field**
+- **Severity: low**
+- **File:** `src/hooks/useTimer.ts:110-112`
+- **Details:** The worker posts `{ type: 'tick', now: Date.now() }`, but the hook's `onmessage` handler ignores the `now` value and calls `broadcastTick()` which in turn has each listener call `Date.now()` independently. This is actually correct behavior — using the main thread's `Date.now()` at dispatch time is more accurate than the worker's timestamp (which may have minor transfer delay). The `now` field in the worker message is available for future consumers but currently unused. Not a bug.
+
+**Finding 4: Tick suppression optimization avoids unnecessary renders**
+- **Severity: N/A (positive finding)**
+- **File:** `src/hooks/useTimer.ts:180-183`
+- **Details:** The `evaluateRunningTimer` function compares `remainingSeconds` (ceil'd) with the current value and suppresses TICK dispatch when unchanged. At 250ms interval, ~3 of 4 ticks within a second would otherwise produce no visible change. This is a good performance optimization, well-tested (line 467-510 in test).
+
+**Finding 5: No `any` usage — strict TypeScript compliance**
+- **Severity: N/A (positive finding)**
+- **Evidence:** `tsc --noEmit` passes with zero errors. `tsconfig.app.json` has `strict: true`. No `any` types found in any of the new files. All types properly imported from `src/types/worker.ts` and `src/types/timer.ts`.
+
+---
+
+### Summary
+
+| Check | Result |
+|-------|--------|
+| TypeScript compilation (`tsc --noEmit`) | PASS |
+| ESLint | PASS (no output = no errors) |
+| Tests (36 total: 9 worker + 27 hook) | ALL PASS |
+| Context tests (24, after TICK contract change) | ALL PASS |
+| Acceptance criteria (8/8) | ALL MET |
+
+**Verdict: No critical, high, or medium findings.** The implementation is clean, well-structured, and fully meets all acceptance criteria. The three low-severity findings are informational — the TICK contract change is justified and all downstream consumers are updated. The code demonstrates good practices: singleton pattern with reference counting, tick suppression optimization, proper cleanup, fallback mechanism, and thorough test coverage across both worker and fallback paths.
+---

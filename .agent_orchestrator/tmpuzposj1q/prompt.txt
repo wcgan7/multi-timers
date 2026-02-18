@@ -1,0 +1,87 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Good — build succeeds. Now I have everything I need for the review.
+
+---
+
+## Review: Settings Modal (Popover)
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Verdict | Evidence |
+|---|-----------|---------|----------|
+| 1 | **File structure**: `SettingsModal.tsx`, `SettingsModal.module.css`, `index.ts` | **PASS** | All three files exist under `src/components/SettingsModal/` |
+| 2 | **Label field** — text input for tea name | **PASS** | Lines 325–348: `<input type="text">` with `value={label}`, bound to state, maxLength=30 |
+| 3 | **Duration field** — minutes and seconds as two separate number inputs | **PASS** | Lines 351–405: Two `<input type="number">` for min (0–99) and sec (0–59), converted via `minutes*60+seconds` |
+| 4 | **Color field** — palette of preset color swatches (6 default tea colors + extras) | **PASS** | Lines 24–47: 6 preset colors from `DEFAULT_PRESETS` + 3 extras (Red, Steel Blue, Purple), deduplicated by hex |
+| 5 | **Apply button** dispatches `UPDATE_SETTINGS` action | **PASS** | Lines 215–243: `handleApply()` dispatches `{ type: 'UPDATE_SETTINGS', id, settings: { label, durationSeconds, color } }` matching the `TimerAction` union exactly |
+| 6 | **Cancel button** dismisses without saving | **PASS** | Lines 433–438: Cancel button calls `onCloseRef.current()` with no dispatch |
+| 7 | **Click-outside** dismisses without saving | **PASS** | Lines 308–313: Overlay div with `onClick={() => onCloseRef.current()}` behind the popover |
+| 8 | **Escape key** dismisses | **PASS** | Lines 172–175: document-level keydown listener checks for `e.key === 'Escape'` |
+| 9 | **Anchored popover** positioned near triggering timer cell | **PASS** | Lines 119–144, 146–163: `computePosition()` uses `anchorRect` to position below/above the anchor, centered horizontally |
+| 10 | **Viewport bounds** clamping | **PASS** | Lines 133–141: Overflow detection flips above if needed; horizontal and vertical clamping with margin |
+| 11 | **Not a full-screen modal** | **PASS** | Popover is `width: 260px` (CSS line 17), `position: fixed` at computed coordinates; the overlay is transparent-ish (`rgba(0,0,0,0.3)`) but doesn't contain content |
+| 12 | **Persistence via context (localStorage)** | **PASS** | The dispatch to `UPDATE_SETTINGS` flows through `TimerContext`, which auto-persists to localStorage (confirmed in reducer + context code) |
+| 13 | **TypeScript strict, no `any`** | **PASS** | `tsc --noEmit` passes with zero errors; tsconfig has `strict: true` |
+| 14 | **ESLint passes** | **PASS** | Zero errors/warnings on SettingsModal files |
+| 15 | **JSDoc on exported symbols** | **PASS** | JSDoc present on: `SettingsModal` (line 67–73), `SettingsModalProps` (line 57), `AnchorRect` (line 49), `ColorEntry` (line 8), internal constants |
+| 16 | **Build succeeds** | **PASS** | `vite build` succeeds (28 modules, dist output) |
+
+### Findings
+
+**1. `theme.css` is not imported anywhere — CSS variables are dead code at runtime**
+- **Severity: medium**
+- **File**: `src/theme.css`
+- **Evidence**: `grep -r 'theme.css' src/` returns zero matches. Neither `main.tsx` nor `App.tsx` imports it. The CSS module (`SettingsModal.module.css`) uses `var(--surface-primary, #1e1e2e)` etc. with fallback values, so the component will work visually, but the theme file's variables won't actually be injected into `:root`.
+- **Impact**: Functionally harmless because every `var()` usage includes a hardcoded fallback. However, this means the theme.css file exists purely as dead code. Future components relying on these tokens without fallbacks would silently get `initial`. This is an integration concern — it should be imported at the app entry point.
+- **Recommendation**: Import `./theme.css` in `main.tsx` or `App.tsx`.
+
+**2. Overlay blocks interaction with page content**
+- **Severity: low**
+- **Evidence**: `SettingsModal.module.css:1-7` — The overlay is `position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.3)`. This is a full-screen semi-transparent backdrop. While functionally correct for click-outside dismissal, the spec says "anchored popover... not a full-screen modal." A full-screen overlay with darkened background is visually modal-like. This is a minor design tension — the behavior is correct (clicking outside dismisses), but the visual treatment is more modal than popover.
+- **Recommendation**: Consider reducing the overlay opacity to `transparent` or a very subtle value, or using a `mousedown` outside-detection pattern without a visible overlay. However, this is purely a design preference and the current approach works correctly.
+
+**3. `computePosition` is memoized with empty deps but reads refs**
+- **Severity: low**
+- **File**: `SettingsModal.tsx:119-144`
+- **Evidence**: `useCallback(() => { ... }, [])` with empty dependency array — relies on `anchorRectRef.current` and `popoverRef.current` for latest values.
+- **Assessment**: This is intentional and correct — the refs are used specifically to avoid re-creating the callback. The separate `useLayoutEffect` with `[anchorRect, computePosition]` at line 161–163 triggers recomputation when the anchor changes. Pattern is sound.
+
+**4. No unit tests for SettingsModal component**
+- **Severity: medium**
+- **File**: No `SettingsModal.test.tsx` exists
+- **Evidence**: `glob src/components/SettingsModal/*.test.*` returns nothing. The project has a testing infrastructure (`vitest`, `@testing-library/react`) and the context has extensive tests (`TimerContext.test.tsx`), but the SettingsModal has no tests.
+- **Impact**: No automated verification of popover rendering, click-outside dismiss, Escape key dismiss, form validation, or dispatch correctness. Given the component's complexity (positioning, focus management, validation), tests would be valuable.
+- **Note**: The task description does not explicitly require tests, so this is noted but not blocking.
+
+**5. Initial position may flash at `{top: 0, left: 0}` in edge cases**
+- **Severity: low**
+- **File**: `SettingsModal.tsx:114-117`
+- **Evidence**: Position state is initialized to `{top: 0, left: 0}`. `useLayoutEffect` at line 146–148 computes the actual position synchronously before paint. This should prevent visible flash in normal React rendering. However, if the popover's dimensions change after mount (e.g., error messages appearing), the position won't update unless the window is resized or anchor changes.
+- **Assessment**: In practice this is unlikely to be noticeable. The comment at line 112 correctly documents the rationale.
+
+**6. Focus trap includes color swatches via roving tabindex correctly**
+- **Severity: N/A (positive observation)**
+- **File**: `SettingsModal.tsx:180-183, 407-428`
+- **Evidence**: The focus trap query selector explicitly excludes `tabindex="-1"` elements: `'input:not([tabindex="-1"]), button:not([tabindex="-1"]), [tabindex="0"]'`. Color swatches use `tabIndex={isSelected ? 0 : -1}` (roving tabindex pattern). Arrow keys navigate within the radiogroup. This is well-implemented accessibility.
+
+### Summary
+
+The implementation is solid and meets all acceptance criteria from the task description. The code is well-structured with proper TypeScript types, comprehensive JSDoc, good accessibility patterns (focus trap, roving tabindex, ARIA roles), and robust viewport-aware positioning. Both `tsc --noEmit` and ESLint pass cleanly; the Vite build succeeds.
+
+The two medium findings are:
+1. **`theme.css` not imported** — functionally mitigated by CSS fallback values but represents dead code and an integration gap.
+2. **No unit tests** — the component is complex enough to benefit from tests, though not explicitly required by the task spec.
+
+Neither finding is blocking. The component is ready for integration.
+---

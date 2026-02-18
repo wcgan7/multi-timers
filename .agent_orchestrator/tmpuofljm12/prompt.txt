@@ -1,0 +1,37 @@
+You are a CI results classifier.
+
+Given the verification output below, respond with ONLY a JSON object:
+{"status": "pass|fail", "summary": "one-line summary of results"}
+
+Rules:
+- Use "fail" if ANY test, lint, or type-check command failed or was not found (e.g. missing ESLint, no test files, non-zero exit codes).
+- Use "pass" only if every check succeeded.
+
+Verification output:
+---
+## Verification Results Summary
+
+### Type-check (`tsc -b`): PASS
+No TypeScript errors. The `TimerContext.tsx` file compiles cleanly against its dependencies (`types/timer.ts`, `data/presets.ts`).
+
+### Tests (`vitest run`): PASS
+- **2 test files passed**, **22 tests passed** (all green)
+- `src/hooks/useLongPress.test.ts` — 10 tests
+- `src/hooks/useTimerAnimation.test.ts` — 12 tests
+- No tests exist specifically for `TimerContext.tsx` (no test file found for it), but all existing tests pass.
+
+### Lint (`eslint .`): FAIL (pre-existing issue)
+- **Root cause**: No `eslint.config.js` (or any ESLint config) exists at the project root, and `eslint` is not listed in `devDependencies` (only available globally via npx).
+- ESLint 10 requires an `eslint.config.(js|mjs|cjs)` file which is missing.
+- **This is a pre-existing project-level issue**, not introduced by this task. Confirmed as noted in the review findings.
+
+### Build (`tsc -b && vite build`): PASS
+Full production build succeeds — 28 modules transformed, no errors.
+
+### Implementation Review
+The `TimerContext.tsx` implementation correctly covers all required functionality:
+1. `timerReducer` handles all 6 action types (START, PAUSE, RESET, TICK, FINISH, UPDATE_SETTINGS)
+2. `TimerProvider` wraps `useReducer`, initializes from 6 default presets
+3. localStorage persistence with wall-clock reconciliation (running timers restored correctly)
+4. `useTimerContext()` hook throws if used outside provider
+---

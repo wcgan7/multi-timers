@@ -1,0 +1,34 @@
+version: 3
+schema_version: 3
+pinned_projects: []
+orchestrator:
+  status: running
+  concurrency: 2
+  max_review_attempts: 10
+  auto_deps: true
+defaults:
+  approval_mode: human_review
+  quality_gate:
+    critical: 0
+    high: 0
+    medium: 0
+    low: 2
+project:
+  commands: {}
+agent_routing:
+  default_role: general
+  task_type_roles: {}
+  role_provider_overrides: {}
+workers:
+  default: claude
+  default_model: ''
+  heartbeat_seconds: 60
+  heartbeat_grace_seconds: 240
+  routing: {}
+  providers:
+    codex:
+      type: codex
+      command: codex exec
+    claude:
+      type: claude
+      command: claude -p

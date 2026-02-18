@@ -1,0 +1,29 @@
+You are a CI results classifier.
+
+Given the verification output below, respond with ONLY a JSON object:
+{"status": "pass|fail", "summary": "one-line summary of results"}
+
+Rules:
+- Use "fail" if ANY test, lint, or type-check command failed or was not found (e.g. missing ESLint, no test files, non-zero exit codes).
+- Use "pass" only if every check succeeded.
+
+Verification output:
+---
+All three verification checks pass cleanly:
+
+## Verification Results
+
+| Check | Status | Details |
+|-------|--------|---------|
+| **Tests** | PASS | 9 test files, 127 tests all passing |
+| **Lint** | PASS | No errors or warnings |
+| **Type-check** | PASS | No type errors |
+
+### Test breakdown for task-relevant files:
+- `src/utils/alertSound.test.ts` — **7 tests passed** (audio alert sound utility)
+- `src/hooks/useTimerAlert.test.tsx` — **7 tests passed** (timer alert hook)
+- `src/components/TimerRing/TimerRing.test.tsx` — **17 tests passed** (includes visual ring component)
+- `src/hooks/useTimer.test.tsx` — **27 tests passed** (timer flow integration)
+
+All new files for the Completion Sound & Visual Alert task (`alertSound.ts`, `alertSound.test.ts`, `useTimerAlert.ts`, `useTimerAlert.test.tsx`) and modified files (`TimerRing.tsx`, `TimerRing.module.css`, `App.tsx`) are verified with no issues.
+---

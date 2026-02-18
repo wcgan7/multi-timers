@@ -1,0 +1,24 @@
+You are a CI results classifier.
+
+Given the verification output below, respond with ONLY a JSON object:
+{"status": "pass|fail", "summary": "one-line summary of results"}
+
+Rules:
+- Use "fail" if ANY test, lint, or type-check command failed or was not found (e.g. missing ESLint, no test files, non-zero exit codes).
+- Use "pass" only if every check succeeded.
+
+Verification output:
+---
+Full production build also succeeds (28 modules, no warnings).
+
+## Summary
+
+All verification checks pass on attempt 3:
+
+- **TypeScript type-check**: Clean, no errors
+- **ESLint**: Clean, no warnings or errors  
+- **Vitest**: 95/95 tests pass across 6 test files
+- **Production build**: Successful (28 modules transformed, dist output generated)
+
+All four review findings have been addressed — the medium-severity accessibility issue (`prefers-reduced-motion`) and the `onPointerCancel` gap are now fixed in the code. The two low-severity design decisions are documented and intentional.
+---

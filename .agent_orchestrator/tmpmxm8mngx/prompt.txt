@@ -1,0 +1,104 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have all the information I need. Let me compile the review.
+
+---
+
+## Review: Screen Wake Lock Integration
+
+### Files Changed
+- **`src/hooks/useWakeLock.ts`** — New file (130 lines): the `useWakeLock` hook
+- **`src/hooks/useWakeLock.test.tsx`** — New file (454 lines): 14 test cases
+- **`src/App.tsx`** — Modified: integrates `useWakeLock()` into `AppContent`
+
+### Tooling Results
+| Check | Result |
+|-------|--------|
+| `tsc --noEmit` | PASS (no errors) |
+| ESLint | PASS (no warnings) |
+| Vitest (14 tests) | PASS |
+
+---
+
+### Acceptance Criteria Evaluation
+
+#### 1. Request `navigator.wakeLock.request('screen')` when any timer transitions to `'running'`
+**PASS** — `useWakeLock.ts:21` computes `hasRunningTimer = timers.some((t) => t.status === 'running')` and the effect at line 33–48 calls `acquireWakeLock` when `hasRunningTimer` is true. Test "acquires wake lock when a timer is running" (line 84) confirms this.
+
+#### 2. Release wake lock when ALL timers are idle or finished
+**PASS** — When `hasRunningTimer` becomes false (covering idle, finished, and paused states), the effect calls `releaseWakeLock` (line 41). Tests at lines 106 and 326 confirm release on reset and paused states. The hook uses `timers.some(t => t.status === 'running')` so it correctly handles a mix of idle/finished/paused as "no running timers."
+
+#### 3. Re-acquire on `visibilitychange` → `visible`
+**PASS** — Second `useEffect` (lines 55–74) registers a `visibilitychange` listener. Uses `hasRunningTimerRef` to read the latest state without re-registering. Test "re-acquires wake lock on visibilitychange → visible" (line 167) confirms. Test at line 231 confirms no re-acquire on `hidden`.
+
+#### 4. Try/catch for graceful degradation
+**PASS** — `isWakeLockSupported()` guards both effects with early return. `acquireWakeLock` wraps `navigator.wakeLock.request` in try/catch (line 95–110). `releaseWakeLock` wraps `sentinel.release()` in try/catch (line 124–128). Tests at lines 275 and 298 confirm graceful failure for both request and release errors. Unsupported-browser test at line 436 confirms no-op behavior.
+
+#### 5. Implemented as `useWakeLock` hook in `src/hooks/`
+**PASS** — `src/hooks/useWakeLock.ts` exports `useWakeLock()`.
+
+#### 6. Hook monitors timer context state and manages lifecycle
+**PASS** — Uses `useTimerContext()` to get `timers`, derives `hasRunningTimer`, and the full acquire/release lifecycle is driven by that boolean.
+
+#### 7. Integration into app
+**PASS** — `App.tsx` correctly creates an inner `AppContent` component that calls `useWakeLock()` within the `TimerProvider` context boundary.
+
+---
+
+### Findings
+
+#### 1. App.tsx modification replaces prior content without preserving it
+**Severity: medium**
+
+The prior `App.tsx` (from commit `58662f9`) was:
+```tsx
+function App() {
+  return <h1>Hello World</h1>
+}
+export default App
+```
+The new version restructures the component tree by adding `AppContent` and wrapping with `TimerProvider`. However, `TimerProvider` was already rendered elsewhere in the app tree (the timer context exists and works). Adding a second `TimerProvider` at the App level creates a new independent context instance. That said, this is likely the **intended** integration point — the `AppContent` pattern ensures the hook runs inside the provider. Since this is an early-stage project where components are being progressively assembled, this is acceptable. But other tasks that also modify `App.tsx` will need merge resolution.
+
+**Evidence:** `git show 58662f9:src/App.tsx` vs current `src/App.tsx`.
+
+#### 2. Cancelled-acquire cleanup releases sentinel but doesn't update ref
+**Severity: low**
+
+In `acquireWakeLock` lines 97–104, when `isCancelled()` is true, the sentinel is released but `sentinelRef.current` is never set to it (nor cleared). This is actually **correct** behavior — since the effect was cancelled, the ref should remain null. No issue in practice, but worth noting the logic is sound.
+
+#### 3. No `any` usage — strict TypeScript compliance
+**Severity: N/A (positive)**
+
+No `any` types anywhere. All types are properly inferred or explicit. `WakeLockSentinel` type comes from the DOM lib. `React.RefObject<WakeLockSentinel | null>` is correctly typed.
+
+#### 4. JSDoc on all exported symbols
+**Severity: N/A (positive)**
+
+`useWakeLock` has a comprehensive JSDoc block (lines 4–16). Internal helper functions `isWakeLockSupported`, `acquireWakeLock`, `releaseWakeLock` also have JSDoc comments. This exceeds the requirement (only exported symbols need JSDoc).
+
+#### 5. Race condition protection
+**Severity: N/A (positive)**
+
+The `cancelled` flag pattern (lines 36, 44–46, 58, 71) properly handles rapid state transitions and unmounts during in-flight async operations. Test "cancels in-flight acquire when timer stops before request resolves" (line 372) explicitly verifies this.
+
+---
+
+### Summary
+
+The implementation is **high quality** and meets all acceptance criteria. The code is well-structured with clean separation between the hook and its async helpers, comprehensive error handling, and thorough test coverage (14 tests covering happy paths, edge cases, error paths, unsupported browsers, and race conditions). TypeScript compilation and ESLint pass cleanly.
+
+**Critical findings: 0**
+**High findings: 0**
+**Medium findings: 1** (App.tsx restructuring — acceptable for integration but may cause merge conflicts with other tasks)
+**Low findings: 1** (informational — cancelled-acquire ref behavior is actually correct)
+---

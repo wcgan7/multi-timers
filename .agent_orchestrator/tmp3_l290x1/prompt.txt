@@ -1,0 +1,96 @@
+You are an autonomous coding agent managed by a coordinator process.
+The coordinator is the final authority on task state — it assigns steps,
+tracks progress, and handles all git commits.
+
+## Human-blocking issues
+If you encounter a problem that genuinely cannot be resolved without human
+intervention, report it as a human-blocking issue. Valid reasons:
+specification is missing or contradictory, required credentials or access
+are unavailable. Do NOT escalate code-quality concerns, design preferences,
+refactoring suggestions, or review feedback — handle those within your
+step output.
+
+Analyze task dependencies for this codebase.
+
+First, examine the project structure to understand what already exists:
+- Look at the directory layout and key files
+- Check existing modules, APIs, and shared code
+- Identify what infrastructure is already in place
+
+Then, given the pending tasks below, determine which tasks depend on others.
+A task B depends on task A if:
+- B requires code, APIs, schemas, or artifacts that task A will CREATE (not already existing)
+- B imports or builds on modules that task A will introduce
+- B cannot produce correct results without task A's changes being present
+
+Do NOT create a dependency if:
+- Both tasks touch the same area but don't actually need each other's output
+- The dependency is based on vague thematic similarity
+- The required code/API already exists in the codebase
+
+If tasks can safely run in parallel, leave them independent.
+
+## Tasks to analyze
+
+- ID: task-109254ad65
+  Title: Project Scaffolding with Vite + React + TypeScript
+  Description: Initialize the project from scratch using Vite with React and TypeScript template. Set up package.json with all dependencies (react, react-dom, vite-plugin-pwa, vitest, @testing-library/react, @testin
+  Type: code
+
+- ID: task-de698959ec
+  Title: TypeScript Types, Presets Data & Utility Functions
+  Description: Create src/types/timer.ts with TypeScript interfaces: TimerConfig (id, label, durationSeconds, color), TimerState (extends TimerConfig with status: 'idle'|'running'|'paused'|'finished', remainingSecon
+  Type: code
+
+- ID: task-4249706868
+  Title: Timer State Management with Context + Reducer
+  Description: Implement src/context/TimerContext.tsx containing: (1) timerReducer function handling all TimerAction cases — START sets endTimestamp from Date.now()+remaining, PAUSE computes remaining from endTimest
+  Type: code
+
+- ID: task-c4f0f4f64a
+  Title: Web Worker Timer Engine & useTimer Hook
+  Description: Create src/workers/timer.worker.ts — a single shared Web Worker that runs setInterval at 250ms and posts { type: 'tick', now: Date.now() } messages to the main thread. Worker accepts 'start' and 'stop
+  Type: code
+
+- ID: task-a9b2d6c2e9
+  Title: Ring Animation Hook (useTimerAnimation)
+  Description: Implement src/hooks/useTimerAnimation.ts. This hook accepts (remainingSeconds, totalDurationSeconds) and returns a progress float from 0.0 to 1.0 that updates at display refresh rate via requestAnimat
+  Type: code
+
+- ID: task-743417bf89
+  Title: SVG Timer Ring Component
+  Description: Build src/components/TimerRing/TimerRing.tsx and TimerRing.module.css. The component renders an SVG with two <circle> elements: (1) a background track circle (dimmed/muted color), (2) a foreground pro
+  Type: code
+
+- ID: task-427901cce7
+  Title: Long-Press Hook (useLongPress)
+  Description: Implement src/hooks/useLongPress.ts. This hook detects long-press gestures for mobile/tablet settings trigger. It tracks pointerdown/pointerup events with a 500ms threshold. Cancels on pointermove bey
+  Type: code
+
+- ID: task-ec4e4fd00f
+  Title: Timer Cell Component (Single Timer Unit)
+  Description: Build src/components/TimerCell/TimerCell.tsx and TimerCell.module.css. This component composes TimerRing + centered label text + digital mm:ss countdown display inside each grid cell. Wire interaction
+  Type: code
+
+- ID: task-92a383ca23
+  Title: Settings Modal (Popover)
+  Description: Build src/components/SettingsModal/SettingsModal.tsx and SettingsModal.module.css. This is an anchored popover that appears near the timer that triggered it (not a full-screen modal). Fields: (1) Labe
+  Type: code
+
+- ID: task-fbf5c8ade3
+  Title: Timer Grid Layout & Responsive CSS
+  Description: Build src/components/TimerGrid/TimerGrid.tsx and TimerGrid.module.css. The component renders a CSS Grid container with grid-template-columns: repeat(3, 1fr) and appropriate gap for the default 3×2 lay
+  Type: code
+
+## Rules
+- Only output edges where one task MUST complete before another can start.
+- Use the exact task IDs from above.
+- If all tasks are independent, return an empty edges array.
+- Do not create circular dependencies.
+
+## Guardrails
+- Do NOT commit, push, or rebase — the coordinator handles all commits.
+- Do NOT modify files under `.agent_orchestrator/` — those are coordinator state.
+- Do NOT suppress or down-rank review findings.
+- Prefer fixing issues over escalating; escalate only when truly stuck.
+- Be explicit about risks, uncertainty, and assumptions.

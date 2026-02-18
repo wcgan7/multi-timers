@@ -1,0 +1,106 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Everything compiles and builds. Now let me do a thorough evaluation.
+
+---
+
+## Review Findings — SettingsModal (Popover)
+
+### Acceptance Criteria Evaluation
+
+#### AC1: Label — text input for tea name
+**PASS.** Text input at line 258-267 (`SettingsModal.tsx`), with `htmlFor`/`id` label association, `autoFocus`, and validation (empty label error). State managed via `useState` at line 65.
+
+#### AC2: Duration — minutes and seconds as two separate number inputs
+**PASS.** Two separate `<input type="number">` fields at lines 290-298 (minutes, range 0-99) and lines 308-316 (seconds, range 0-59). Duration is composed as `minutes * 60 + seconds` on apply (line 181). Validation rejects total duration of 0.
+
+#### AC3: Color — small palette of preset color swatches (6 default + extras)
+**PASS.** `PRESET_COLORS` (line 14-17) derives 6 colors from `DEFAULT_PRESETS`, `EXTRA_COLORS` (line 20-24) adds 3 extras (Red, Steel Blue, Purple). Total = 9 swatches. Rendered as a radiogroup at lines 328-341 with proper `role="radio"`, `aria-checked`, and `aria-label`.
+
+#### AC4: 'Apply' button dispatches UPDATE_SETTINGS to context (persists to localStorage)
+**PASS.** `handleApply()` at lines 179-207 dispatches `{ type: 'UPDATE_SETTINGS', id, settings: { label, durationSeconds, color } }`. The context reducer handles `UPDATE_SETTINGS` (TimerContext.tsx:80-89), and `useEffect` persists to localStorage on every state change (TimerContext.tsx:190-192).
+
+#### AC5: 'Cancel' button or click-outside dismisses without saving
+**PASS.** Cancel button calls `onClose` (line 349). Overlay div covers viewport and calls `onClose` on click (line 238).
+
+#### AC6: Escape key dismisses
+**PASS.** Keydown listener for `Escape` calls `onClose` (lines 167-175).
+
+#### AC7: Position relative to triggering timer cell, within viewport bounds
+**PASS.** `AnchorRect` (line 33-38) describes triggering element position. `computePosition` (lines 91-114) places popover below anchor (centered), flips above if it overflows bottom, and clamps both horizontally and vertically. Recomputes on resize/scroll (lines 122-129).
+
+#### AC8: Anchored popover (not full-screen modal)
+**PASS.** `position: fixed` with computed `top`/`left`, width 260px. The overlay is invisible (no background color), not a full-screen visual modal.
+
+---
+
+### Code Quality Findings
+
+**1. No `any` types used — strict mode compliance**
+- Severity: **N/A (PASS)**
+- tsconfig.app.json has `"strict": true`, `"noUnusedLocals": true`, `"noUnusedParameters": true`. `tsc --noEmit` passes clean.
+
+**2. JSDoc on exported symbols**
+- Severity: **low**
+- All exported interfaces (`AnchorRect`, `SettingsModalProps`) and the main `SettingsModal` function have JSDoc. Internal helpers (`ColorEntry`, constants) also have JSDoc. Compliant.
+
+**3. Potential duplicate color entries in palette**
+- Severity: **low**
+- `PRESET_COLORS` is derived from `DEFAULT_PRESETS` and `EXTRA_COLORS` is a separate static list. If a preset color hex happens to match an extra color hex, a duplicate swatch would render. Inspecting the values: preset colors are `#1a1a2e, #2d6a4f, #8B4513, #f4a261, #4a4e69, #588157` and extras are `#e63946, #457b9d, #a855f7` — no overlap exists in the current data, so this is cosmetic/theoretical only.
+
+**4. `durationError` not associated with inputs via `aria-describedby`**
+- Severity: **low**
+- The label error field uses `aria-describedby` to connect the error message to the input (line 265). The duration error at line 319 lacks `aria-describedby` on either minutes or seconds inputs, slightly reducing accessibility.
+- File: `SettingsModal.tsx:319`
+
+**5. Focus not auto-moved into popover on mount for keyboard users**
+- Severity: **low**
+- The label input has `autoFocus` (line 267) which handles initial focus. The focus trap implementation (lines 133-163) is correct and properly wraps Tab/Shift+Tab. Acceptable.
+
+**6. CSS uses hardcoded dark theme colors**
+- Severity: **low**
+- Colors like `#1e1e2e`, `#2a2a3e`, `#e0e0e0` are hardcoded rather than using CSS custom properties. This is consistent with the broader project (which appears to be dark-theme only), but will make future theming harder. Not a blocker for this task.
+
+**7. ESLint and TypeScript checks**
+- Severity: **N/A (PASS)**
+- `tsc --noEmit`: clean
+- `npx eslint src/components/SettingsModal/`: clean
+- `npx vite build`: clean (28 modules, no warnings)
+
+---
+
+### Summary
+
+| Category | Status |
+|---|---|
+| AC1: Label text input | PASS |
+| AC2: Duration (min + sec) inputs | PASS |
+| AC3: Color swatches (6 defaults + extras) | PASS |
+| AC4: Apply dispatches UPDATE_SETTINGS | PASS |
+| AC5: Cancel / click-outside dismisses | PASS |
+| AC6: Escape key dismisses | PASS |
+| AC7: Viewport-aware positioning | PASS |
+| AC8: Anchored popover (not full-screen) | PASS |
+| TypeScript strict, no `any` | PASS |
+| tsc --noEmit | PASS |
+| ESLint | PASS |
+| Vite build | PASS |
+| JSDoc on exports | PASS |
+
+**Critical findings: 0**
+**High findings: 0**
+**Medium findings: 0**
+**Low findings: 3** (missing `aria-describedby` on duration error, theoretical duplicate color possibility, hardcoded theme colors)
+
+**Verdict: All acceptance criteria are met. The implementation is clean, well-structured, accessible, and passes all static analysis checks. The low-severity findings are minor polish items that do not block acceptance.**
+---

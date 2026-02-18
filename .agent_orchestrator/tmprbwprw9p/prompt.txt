@@ -1,0 +1,92 @@
+You are a code-review findings extractor.
+
+Given the review output below, respond with ONLY a JSON object:
+{"findings": [{"severity": "critical|high|medium|low|info", "category": "bug|security|performance|style|maintainability|other", "summary": "one-line description", "file": "path/to/file or empty string", "line": 0, "suggested_fix": "brief suggestion or empty string"}]}
+
+Rules:
+- Return an empty findings array if the review found no issues.
+- Each finding must have at least severity, category, and summary.
+- Use the exact severity/category values listed above.
+
+Review output:
+---
+Now I have everything needed for a thorough review. Let me compile the findings.
+
+---
+
+## Review Report: Settings Modal (Popover)
+
+### Files Reviewed
+- `src/components/SettingsModal/SettingsModal.tsx`
+- `src/components/SettingsModal/SettingsModal.module.css`
+- `src/components/SettingsModal/SettingsModal.test.tsx`
+- `src/components/SettingsModal/index.ts`
+- `src/theme.css`
+- `src/main.tsx`
+
+### Build & Test Results
+- **TypeScript (`tsc --noEmit`)**: PASS — no errors
+- **ESLint**: PASS — 0 errors, 0 warnings on TS/TSX files (CSS warning is expected — no CSS ESLint config)
+- **Vitest**: PASS — 30/30 tests pass
+
+---
+
+### Acceptance Criteria Evaluation
+
+| # | Criterion | Status | Evidence |
+|---|-----------|--------|----------|
+| 1 | **Label text input** | PASS | Text `<input>` at line 335-345 with `type="text"`, `maxLength={30}`, linked via `htmlFor`/`id`. |
+| 2 | **Duration — minutes & seconds as two separate number inputs** | PASS | Two `<input type="number">` at lines 368-379 and 387-398, clamped (min 0-99, sec 0-59), with separate labels "Min"/"Sec". |
+| 3 | **Color — palette of preset swatches (6 defaults + extras)** | PASS | 6 preset colors from `DEFAULT_PRESETS` + 3 extras (Red, Steel Blue, Purple) = 9 swatches. Deduplicated via `COLOR_PALETTE` IIFE. Test at line 92 verifies `>= 9`. |
+| 4 | **Apply dispatches UPDATE_SETTINGS to context (persists to localStorage)** | PASS | `handleApply()` at line 235-243 dispatches `{ type: 'UPDATE_SETTINGS', id: timer.id, settings: {...} }`. Context persists to localStorage on every dispatch (verified in TimerContext.tsx). |
+| 5 | **Cancel dismisses without saving** | PASS | Cancel button at line 442 calls `onCloseRef.current()` without dispatch. Test at line 121-125 verifies. |
+| 6 | **Click-outside dismisses** | PASS | Transparent overlay at lines 310-315 with `onClick` handler. Test at line 127-131 verifies. |
+| 7 | **Escape key dismisses** | PASS | Keydown listener at lines 174-178 handles `Escape`. Test at line 133-137 verifies. |
+| 8 | **Anchored popover (not full-screen modal)** | PASS | Uses `position: fixed` with computed `top`/`left` from `anchorRect`. Width is `260px` (CSS line 16), not full-screen. |
+| 9 | **Positioned relative to triggering timer cell** | PASS | `computePosition()` at lines 120-146 computes placement below anchor, centered horizontally, with fallback above if overflow. |
+| 10 | **Stays within viewport bounds** | PASS | Horizontal clamping at line 139, vertical clamping at line 142, with 8px margin. Resize/scroll listeners recompute at lines 153-160. |
+
+---
+
+### Findings
+
+**Finding 1 — Swatch color name derived from preset label, not a semantic color name**
+- **Severity: low**
+- The color palette names preset swatches using the tea preset label (e.g., "Black Tea", "Green Tea") rather than color names (e.g., "Dark Navy", "Forest Green"). This is functional for the 6 presets since tests expect "Green Tea", but could be slightly confusing when a user sees "Black Tea" as an aria-label for a color swatch after relabeling a timer to something unrelated.
+- **File**: `SettingsModal.tsx:24-27`
+
+**Finding 2 — `computePosition` dependency array is empty, but reads `anchorRectRef`**
+- **Severity: low**
+- `computePosition` (line 120) is memoized with `useCallback([], [])` — an empty dependency array. It reads `anchorRectRef.current` internally. This works correctly because the ref is always current, and a separate `useLayoutEffect` at line 163 re-calls `computePosition` when `anchorRect` prop changes. This is an intentional pattern (stable callback reference), not a bug.
+- **File**: `SettingsModal.tsx:120-146, 163-165`
+
+**Finding 3 — `theme.css` imported in `main.tsx` but no existing import previously**
+- **Severity: low**
+- `main.tsx` adds `import './theme.css'` which is a new file. This is a global import providing CSS custom properties used as fallbacks in `SettingsModal.module.css`. The approach is sound — global theme tokens in a single file imported at the root. No conflict with existing styles.
+- **File**: `src/main.tsx:3`, `src/theme.css`
+
+**Finding 4 — Props accept `TimerConfig` rather than `TimerState`**
+- **Severity: low**
+- The `timer` prop type is `TimerConfig` (line 60), not `TimerState`. This is correct — the settings modal only needs config fields (label, duration, color), not runtime state (status, remainingSeconds). Good type narrowing.
+- **File**: `SettingsModal.tsx:60`
+
+**Finding 5 — Focus trap uses document-level listener, correctly handles popover scope**
+- **Severity: low**
+- The keydown listener is attached to `document` (line 211), not just the popover element. This is intentional to catch Escape globally and to handle focus trap even when focus escapes the popover. The trap correctly redirects focus back into the popover via the check at line 192. The `useEffect` has an empty dependency array (`[]`), which is correct since `onCloseRef` and `popoverRef` are stable refs.
+- **File**: `SettingsModal.tsx:170-213`
+
+**Finding 6 — Test coverage is comprehensive**
+- **Severity: low** (positive finding)
+- 30 tests across 6 describe blocks covering: rendering, dismissal (Cancel/overlay/Escape), validation (empty label, whitespace, zero duration, error clearing), apply behavior, color selection, input clamping, and accessibility (ARIA roles, aria-invalid, aria-describedby, role="alert"). Good edge case coverage (whitespace-only label, non-numeric input, Enter prevention in number fields).
+- **File**: `SettingsModal.test.tsx`
+
+**Finding 7 — No `any` usage; strict TypeScript compliance**
+- **Severity: low** (positive finding)
+- All types are explicit. No `any` or `as any` casts. JSDoc present on exported symbols (`SettingsModal`, `SettingsModalProps`, `AnchorRect`, `ColorEntry`, constants). `tsc --noEmit` passes with strict config (`noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch` all enabled).
+
+---
+
+### Summary
+
+**No critical, high, or medium findings.** All 10 acceptance criteria are met. The implementation is clean, well-typed, and thoroughly tested (30/30 tests pass). TypeScript compiles without errors under strict mode. ESLint reports no issues. The component correctly implements an anchored popover with label/duration/color fields, proper dismissal via Cancel/overlay/Escape, viewport clamping, focus trap, roving tabindex for color swatches, form validation, and dispatches `UPDATE_SETTINGS` to persist changes.
+---
