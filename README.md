@@ -30,7 +30,11 @@ visual progress rings, and audio/visual alerts on completion.
 - **Long-press gesture** — detected via pointer events for future settings
   access.
 - **PWA support** — installable as a standalone app with offline caching via
-  `vite-plugin-pwa`. The viewport disables user scaling for tablet kiosk use.
+  `vite-plugin-pwa`. Uses Workbox `generateSW` to precache all static assets
+  (JS, CSS, HTML, images). The service worker auto-updates in the background.
+  Includes a web app manifest with PNG icons (192px, 512px) and an SVG icon,
+  plus Apple touch icon for iOS. The viewport disables user scaling for tablet
+  kiosk use.
 
 ## Layout
 
@@ -65,7 +69,8 @@ npm run test:watch   # Watch mode
 
 | Layer | File(s) | Purpose |
 |---|---|---|
-| App Shell | `src/App.tsx`, `src/App.module.css`, `src/main.tsx` | Root layout, global styles (warm/dark theme), PWA service worker registration |
+| App Shell | `src/App.tsx`, `src/App.module.css`, `src/main.tsx` | Root layout, global styles (warm/dark theme), service worker registration |
+| PWA | `vite.config.ts`, `index.html`, `public/pwa-*.png` | Manifest, Workbox precaching, icons, Apple meta tags |
 | State | `src/context/TimerContext.tsx`, `src/types/timer.ts` | React Context + useReducer, localStorage persistence |
 | Timing | `src/hooks/useTimer.ts`, `src/workers/timer.worker.ts` | Singleton Web Worker (250 ms tick), visibility recovery |
 | Animation | `src/hooks/useTimerAnimation.ts` | 60 fps rAF interpolation for smooth ring drain |

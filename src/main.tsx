@@ -9,4 +9,4 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-registerSW()
+registerSW({ immediate: true })
